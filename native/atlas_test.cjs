@@ -20,11 +20,28 @@ const dest='native/target';
    await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===9||document.querySelector('#state').textContent.includes('paused'));
    const value=await page.$eval('#state',el=>el.textContent);console.log(width,value);
    assert.equal(await page.$$eval('#map g[role]',a=>a.length),9);
+   assert(await page.evaluate(()=>pct(99.9983856)==='99.9984%'&&pct(0.00001)==='<0.0001%'&&percent('100.49')==='1.0049%'));
    await page.screenshot({path:dest+'/atlas-'+width+'.png'});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.$eval('[aria-label="Inspect AQUA"]',e=>e.dispatchEvent(new MouseEvent('click')));
-   assert.equal((await page.$$('#rows button')).length,4);
+   await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===4);
+   assert(await page.evaluate(()=>focus.id.startsWith('AQUA:')&&plan.rows.length===4&&scan.pairs.every(k=>focus.pairs.includes(k))));
+   if(width===1440){
+    const pdf=await page.evaluate(()=>allocationBrief(scan,plan));
+    assert(pdf.includes('AQUA:')&&!pdf.includes('SSLX / USDC')&&pdf.includes(' / 4'));
+    fs.writeFileSync(dest+'/atlas-aqua.pdf',pdf,'ascii');
+    await page.click('#test');
+    await page.waitForSelector('#export:not([hidden])');
+    assert(await page.evaluate(()=>report.params.asset_id===focus.id&&report.pairs.length===4&&report.windows.every(w=>w.results.equal.rows.length===4)));
+   }
    await page.$eval('#all',e=>e.click());
+   await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===9);
+   await page.select('#objective','demand');
+   await page.select('#priority','usdc-usdx');
+   await page.$eval('#run',e=>e.click());
+   await page.waitForSelector('#result:not([hidden])');
+   assert(await page.evaluate(()=>scan.params.priority_pair==='usdc-usdx'&&plan.rows.length===9&&document.documentElement.scrollWidth<=innerWidth+1));
+   await page.select('#objective',width===1440?'robust':'coverage');
    await page.select('#exit','75');
    assert(await page.$eval('#result',r=>r.hidden));
    await page.$eval('#run',e=>e.click());
@@ -41,7 +58,7 @@ const dest='native/target';
  await page.waitForSelector('#export:not([hidden])',{timeout:45000});
  console.log(await page.$eval('#metrics h3',e=>e.innerText));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- assert.equal(await page.$$eval('#metrics .table',a=>a.length),5);
+ assert.equal(await page.$$eval('#metrics .table',a=>a.length),7);
  assert(await page.evaluate(()=>report.execution_authorized===false && report.summary.every(x=>!x.windows||x.windows===x.losses+x.ties+x.wins)));
  if(await page.$eval('#period',e=>!e.hidden)){
   for(const hours of [72,168]){
@@ -51,6 +68,10 @@ const dest='native/target';
   }
  }
  await page.screenshot({path:dest+'/atlas-performance.png',fullPage:true});
+ const id=await page.evaluate(()=>graph.nodes.find(n=>asset(n.asset)==='USDC*').id);
+ await page.goto(origin+'/performance#issuer='+encodeURIComponent(id),{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(key=>typeof report!=='undefined'&&report?.params.asset_id===key,{},id);
+ assert(await page.evaluate(()=>report.pairs.join()==='usdc-usdc'&&report.params.asset_id===focus.id));
  if(!await page.$eval('#period',e=>e.hidden)){
    failRecorded=true;
    await page.goto(origin+'/atlas',{waitUntil:'domcontentloaded'});

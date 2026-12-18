@@ -24,10 +24,31 @@ The local app starts in archive mode. The hosted app reads newer observations co
 
 ## Try a treasury decision
 
-1. Select **AQUA** on the map. Orange links identify pools that exceed the cost ceiling before funding. The breakdown filters to that asset.
-2. Choose **Build a plan**. Enter a budget of **100,000 USDC**, a **100 USDC** trade, a **1%** cost ceiling and a **50%** withdrawal. Select **Capital efficiency** and run the scenario across all nine markets.
+1. Select **AQUA** on the map. Orange links identify pools that exceed the cost ceiling before funding. The issuer workspace assigns the full budget to AQUA’s four native markets. Compare the plan with its own equal split, then run the issuer replay. The market list, PDF and JSON use the selected scope.
+2. Choose **All markets** to reset the scope. Enter a budget of **100,000 USDC**, a **100 USDC** trade, a **1%** cost ceiling and a **50%** withdrawal. Select **Capital efficiency** and run the scenario across all nine markets.
 3. Compare unfunded, equal-split and targeted coverage. Select **AQUA / USDC** to see both deposit amounts, the pool ID, issuer addresses and observed ledger. Download the allocation PDF.
 4. Run the historical comparison. Check how many hourly intervals each strategy can use, then export the JSON. Repeat with a 90% withdrawal or the resilience objective.
+
+## Choosing an allocation objective
+
+The [allocation map](https://depthatlas.xyz/atlas) and [performance page](https://depthatlas.xyz/performance) use the same decision engine. A scope is either all nine markets, native XLM or an exact asset code and issuer. Select the asset on the map or in **Issuer workspace**. Each issuer scenario has a separate budget. Adding them together would count capital twice.
+
+| Objective | Decision rule |
+| --- | --- |
+| Capital efficiency | Maximize the number of passing markets with the fewest of 90 slices. Leave the remainder idle. |
+| Max coverage | Start with the same recoveries. Improve the weakest funded margin while another slice helps. |
+| Resilience | Require each recovery to survive the largest recent decline in pool depth and price shocks of ±20%. Add one spare slice to each funded recovery where affordable and useful. |
+| Demand | Choose the affordable subset with the highest combined activity score. An affordable priority pair goes first, including when volume is missing or below the floor. |
+
+**Risk.** Depth is the geometric mean of the two reserves. The plan replays up to six recent hourly changes against today's reserves. Each market shows the root mean square change, largest drop and how many of those shocks breach the limit. Exposure counts each affected deposit once. These are small historical samples. The budget steps show the lowest slice count for each coverage level before demand filters and spare slices. The grid changes when the budget changes.
+
+**Demand.** The score combines 80% of observed volume share, marked in Circle USDC, and 20% of the share of reported five-minute trade intervals over the prior six hours. Multiply by the smaller of 1 and the number of reported intervals divided by 12. This is an activity proxy. Missing bars can bias it. The default 1% floor compares observed volume with the first qualifying deposit. Missing volume, zero volume and below-floor markets receive no automatic demand funding. Volume coverage measures the share of observed volume in passing markets. The replay aggregates only hours with data for every scoped market and positive total volume. Overlapping windows reuse observations.
+
+**Replay.** Each hourly decision uses only evidence available then. Recorded history loads up to six extra hours for depth estimates. The 12-hour archive starts with no prior depth changes. A gap skips both adjacent tests. All strategies use the same next-hour reserves and withdrawal without additional price or depth shocks at scoring time. Off-target capital is the simulated deposit in markets that miss the limit. It does not estimate financial loss.
+
+Alongside equal, pool value and volume weights, **Nearest three** divides the cap among up to three failing markets closest to the threshold. **Buffered** adds one spare slice per recovery to capital efficiency when useful and affordable. On the separate 12-hour archive with the example above, capital efficiency passed **71/108**, equal split **36/108**, nearest three and buffered **72/108** each. Compare spend as well as passes. These results are specific to this window.
+
+For reproducibility, export the plan and the historical comparison separately. The JSON includes the parameters, asset identifier, observation time, market keys and report hash. The Rust routes select the new model with `allocator=v2` in the JSON body of `POST /api/scanner` and `POST /api/performance`. Replay requires the same observation timestamp. A change of recording slot requires a refresh. The original research workspace, guided demo and dated competition files retain their earlier methodology.
 
 ## What the model found
 
@@ -49,7 +70,7 @@ Two of 24 requested hours lacked eligible endpoints. The volume comparison requi
 
 - **Observe.** The Rust recorder reads public Stellar Mainnet data. Asset codes and issuers are tracked together, including the two distinct USDC assets. The history layer records gaps and observation times. The web server can read this history separately from the recorder.
 - **Stress.** A hypothetical withdrawal reduces existing reserves. The model prices a trade in both directions. The resilience objective also considers price changes of ±20%.
-- **Allocate.** The planner divides a cap into 90 slices. For each market it finds the smallest proportional deposit on that grid that satisfies the cost limit. It funds the least expensive recoveries first and leaves unused capital when the next recovery exceeds the remaining budget.
+- **Allocate.** The planner divides a cap into 90 slices. For each market it finds the smallest proportional deposit on that grid that satisfies the cost limit. The default capital efficiency policy funds the least expensive recoveries first and leaves unused capital when the next recovery exceeds the remaining budget.
 - **Replay.** The engine chooses allocations from earlier observations and carries the modeled position forward using the changed reserve ratio. It skips missing hourly endpoints and evaluates each alternative on matched hours.
 
 The native-pool comparison excludes order books, split routes and Soroban pools. It assumes both assets are available for a proportional deposit. Acquisition costs, earned fees, arbitrage and realized execution are outside the simulation. DepthAtlas has no wallet connection, signer or transaction submission endpoint.
@@ -69,7 +90,7 @@ cargo test --release --locked --manifest-path native/Cargo.toml
 cargo run --release --locked --manifest-path native/Cargo.toml -- --check
 ```
 
-The optional `frozen_readback` comparison returns early without a separate recorder database. That operational database is excluded from this repository. The embedded archive tests and the exported evidence below work without it.
+The optional `frozen_readback` and `frozen_issuer_warmup_and_backtest` checks return early without a separate recorder database. That operational database is excluded from this repository. The embedded archive tests and the exported evidence below work without it.
 
 With Node.js 22 or newer, run these independent checks without installing npm packages.
 

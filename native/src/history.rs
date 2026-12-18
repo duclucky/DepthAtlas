@@ -423,7 +423,7 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
         activity[k] = json!({"bars":[],"points":[],"ids":[]})
     }
     // Include the first decision endpoint and its six-hour volume lookback.
-    let from = if task == "performance" {
+    let from = if matches!(task, "performance" | "allocation") {
         slot - days * DAY - 6 * 3600000
     } else {
         at / STEP * STEP + STEP - days * DAY
@@ -436,7 +436,7 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
         if m["usable"] == true {
             meta.insert(t, ());
         }
-        if !matches!(task, "scanner" | "benchmark" | "performance")
+        if !matches!(task, "scanner" | "benchmark" | "performance" | "allocation")
             || task == "scanner" && m["usable"] != true
         {
             continue;
@@ -475,7 +475,7 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
     let slots = meta
         .keys()
         .copied()
-        .filter(|t| task != "performance" || *t >= slot - days * DAY)
+        .filter(|t| !matches!(task, "performance" | "allocation") || *t >= slot - days * DAY)
         .collect::<Vec<_>>();
     check(slots.last() == Some(&slot))?;
     let first = slots[0];
@@ -517,11 +517,15 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
     later(&start, &end)?;
     let mut out = json!({"at":at,"slot":slot,"activity":activity,"frames":[start,end],
  "coverage":{"mode":"RECORDED","samples":slots.len(),"start_slot":first,"last_slot":slot,"stalled":false}});
-    if matches!(task, "benchmark" | "performance") {
+    if matches!(task, "benchmark" | "performance" | "allocation") {
         let mut frames = vec![];
         let mut amounts = vec![];
         let mut missing = 0;
-        let hours = if task == "performance" { days * 24 } else { 12 };
+        let hours = if matches!(task, "performance" | "allocation") {
+            days * 24 + if task == "allocation" { 6 } else { 0 }
+        } else {
+            12
+        };
         for h in (0..=hours).rev() {
             let t = slot - h * 3600000;
             if !meta.contains_key(&t) {
@@ -570,7 +574,8 @@ pub fn read(path: &Path, task: &str, arg: &str, days: i64, at: i64) -> Res<V> {
             | "benchmark"
             | "intelligence"
             | "performance"
-    ) || if task == "performance" {
+            | "allocation"
+    ) || if matches!(task, "performance" | "allocation") {
         !matches!(days, 1 | 3 | 7)
     } else {
         !matches!(days, 1 | 7 | 30)

@@ -122,6 +122,9 @@ fn get(uri: &Uri) -> Response {
     }
 }
 fn post(path: &str, p: &V) -> Res<V> {
+    if matches!(path, "/api/scanner" | "/api/performance") && p.get("allocator").is_some() {
+        return allocation::run(p, path == "/api/performance", hosted());
+    }
     if path == "/api/performance" {
         return performance::run(p, hosted());
     }

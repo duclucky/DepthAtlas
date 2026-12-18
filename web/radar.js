@@ -303,6 +303,9 @@ const radar=(()=>{
   }
   function paintDesk(r,n,root){
     const report=r.protocol_reports.find(x=>x.asset.id===n.id);
+    const replay=node('a','Run independent issuer replay ↗');
+    replay.href='/performance#issuer='+encodeURIComponent(n.id);
+    root.append(replay);
     const loss=report.stress.find(x=>x.before<n.pairs.length);
     root.append(node('strong',label(n)+' · '+n.pairs.length+' connected markets'),node('small',asset(n.asset),'rd-issuer'));
     metrics(root,[['Largest allocation',format(n.top_pct)+'% · '+n.top_pair],
@@ -345,7 +348,7 @@ const radar=(()=>{
     }
     out.append(node('p','Smallest passing allocations first. Deferred pairs need more shared budget. Unmet pairs never pass on this grid. Amounts are token equivalents, not verified holdings.','rd-note'),
       node('h3','Historical performance · global plans on these markets'),
-      node('p','Each score uses later reserves. The issuer-only plan above uses the last observation and has no forward score.','rd-note'));
+      node('p','Each score uses later reserves. These scores use the global plan. Open the independent issuer replay to recalculate each hourly budget.','rd-note'));
     showComparison(out,desk.comparison);
   }
   function oracleCheck(rows,r){

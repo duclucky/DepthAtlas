@@ -1,4 +1,5 @@
 #![recursion_limit = "512"]
+pub mod allocation;
 pub mod benchmark;
 pub mod contagion;
 pub mod decimal;
