@@ -1,0 +1,554 @@
+{
+  "capture_id": "276dc0d3ba0658ef11fa431389fadae5df2527e0c61513380d9c7c0aebb1ff31",
+  "analysis": {
+    "kind": "SOROBAN_POOL_RESEARCH",
+    "network": "MAINNET",
+    "provenance": "OBSERVED_MAINNET",
+    "source": "https://mainnet.sorobanrpc.com",
+    "catalog_source": "https://amm-api.aqua.network/api/external/v2/pools/?page=1",
+    "capture_id": "276dc0d3ba0658ef11fa431389fadae5df2527e0c61513380d9c7c0aebb1ff31",
+    "observed_ms": 1797419589627,
+    "analyzed_ms": 1797419589627,
+    "venues": [
+      {
+        "venue": "aquarius",
+        "state": "OBSERVED_LEDGER_STORAGE",
+        "pools": [
+          {
+            "id": "CCY2PXGMKNQHO7WNYXEWX76L2C5BH3JUW3RCATGUYKY7QQTRILBZIFWV",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "constant_product",
+            "fee_bps": 30,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "XLM",
+                  "issuer": null,
+                  "contract": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "38688330955321",
+                "amount": "3868833.0955321"
+              },
+              {
+                "asset": {
+                  "code": "AQUA",
+                  "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+                  "contract": "CAUIKL3IYGMERDRUN6YSCLWVAKIFG5Q4YJHUKM4S4NJZQIA3BAS6OJPK",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "23747738036143221",
+                "amount": "2374773803.6143221"
+              }
+            ],
+            "last_modified_ledger": 66025048,
+            "read_ledger": 66025652,
+            "live_until_ledger": 68937800,
+            "wasm_hash": "ba2e2579b70bb3bf1df0ce47908b4c490bb17a926d3836fd5fc033e598b556b5",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CA6GAFOJCW4MGQQBUCQUSA3CLIH25G4SNKB2JHYKZCVWZTNW5VXMSC4O",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "constant_product",
+            "fee_bps": 30,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "AQUA",
+                  "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+                  "contract": "CAUIKL3IYGMERDRUN6YSCLWVAKIFG5Q4YJHUKM4S4NJZQIA3BAS6OJPK",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "9459072221677292",
+                "amount": "945907222.1677292"
+              },
+              {
+                "asset": {
+                  "code": "USDC",
+                  "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+                  "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "1777731590413",
+                "amount": "177773.1590413"
+              }
+            ],
+            "last_modified_ledger": 66025453,
+            "read_ledger": 66025652,
+            "live_until_ledger": 68939440,
+            "wasm_hash": "ba2e2579b70bb3bf1df0ce47908b4c490bb17a926d3836fd5fc033e598b556b5",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CDUX476HQ4JZBPLLVEVRIVXDRKAGYDNDL7OLBE5DD37JXOUFI2NACXJ5",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "constant_product",
+            "fee_bps": 30,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "SSLX",
+                  "issuer": "GBHFGY3ZNEJWLNO4LBUKLYOCEK4V7ENEBJGPRHHX7JU47GWHBREH37UR",
+                  "contract": "CBHBD77PWZ3AXPQVYVDBHDKEMVNOR26UZUZHWCB6QC7J5SETQPRUQAS4",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "226651275074",
+                "amount": "22665.1275074"
+              },
+              {
+                "asset": {
+                  "code": "USDC",
+                  "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+                  "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "3913638",
+                "amount": "0.3913638"
+              }
+            ],
+            "last_modified_ledger": 66025475,
+            "read_ledger": 66025652,
+            "live_until_ledger": 69051273,
+            "wasm_hash": "ba2e2579b70bb3bf1df0ce47908b4c490bb17a926d3836fd5fc033e598b556b5",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CBP67KMDEOZHRJ5YM7DS4MOVYJH66YCEFCVBDBQVNTI46X37DU6KOZMB",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "constant_product",
+            "fee_bps": 100,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "AQUA",
+                  "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+                  "contract": "CAUIKL3IYGMERDRUN6YSCLWVAKIFG5Q4YJHUKM4S4NJZQIA3BAS6OJPK",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "468477047462",
+                "amount": "46847.7047462"
+              },
+              {
+                "asset": {
+                  "code": "LSP",
+                  "issuer": "GAB7STHVD5BDH3EEYXPI3OM7PCS4V443PYB5FNT6CFGJVPDLMKDM24WK",
+                  "contract": "CBXE6V454EUYWVQCI4TCSOG4CSNPQ2BLYOTKAKXYFHO3KNVX4CXYCY2T",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "970411062803",
+                "amount": "97041.1062803"
+              }
+            ],
+            "last_modified_ledger": 65963015,
+            "read_ledger": 66025652,
+            "live_until_ledger": 68583445,
+            "wasm_hash": "ba2e2579b70bb3bf1df0ce47908b4c490bb17a926d3836fd5fc033e598b556b5",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CDRRLXLBXYVENKIUCCTFUT5WW6BW43NJMAPEMGU6VIU74LV6526OLS35",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "stable",
+            "fee_bps": 10,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "USDC",
+                  "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+                  "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "241867611",
+                "amount": "24.1867611"
+              },
+              {
+                "asset": {
+                  "code": "USDC",
+                  "issuer": "GCBYVQH3RZ4JDVFMNWETE3J6U3AW6NNGTIWNVJHNQIIEGQR4K7PLUSDC",
+                  "contract": "CDTSZ2VWVPLNCTHVFK7Y2KKOYDH32NAZ5KMPZIMP3BJ2WBAVPH6SWECE",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "1752683464",
+                "amount": "175.2683464"
+              }
+            ],
+            "last_modified_ledger": 65909579,
+            "read_ledger": 66025652,
+            "live_until_ledger": 68642423,
+            "wasm_hash": "616d95d8dd8ffde2d9697c930fac25dee9a06aff52dfad1c9411c682c41693ea",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CCFGZJTHQZGDZP5PK6WMLKHKJ72ACSVMJGCI2NFR7Q6EAVSKWLJB3ZH3",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "stable",
+            "fee_bps": 10,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "XLM",
+                  "issuer": null,
+                  "contract": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "15547116903988",
+                "amount": "1554711.6903988"
+              },
+              {
+                "asset": {
+                  "code": "yXLM",
+                  "issuer": "GARDNV3Q7YGT4AKSDF25LT32YSCCW4EV22Y2TV3I2PU2MMXJTEDL5T55",
+                  "contract": "CBZVSNVB55ANF24QVJL2K5QCLOAB6XITGTGXYEAF6NPTXYKEJUYQOHFC",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "43356551902195",
+                "amount": "4335655.1902195"
+              }
+            ],
+            "last_modified_ledger": 66024819,
+            "read_ledger": 66025652,
+            "live_until_ledger": 68952160,
+            "wasm_hash": "616d95d8dd8ffde2d9697c930fac25dee9a06aff52dfad1c9411c682c41693ea",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CA6PUJLBYKZKUEKLZJMKBZLEKP2OTHANDEOWSFF44FTSYLKQPIICCJBE",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "constant_product",
+            "fee_bps": 10,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "XLM",
+                  "issuer": null,
+                  "contract": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "70617612289411",
+                "amount": "7061761.2289411"
+              },
+              {
+                "asset": {
+                  "code": "USDC",
+                  "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+                  "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "8157610366287",
+                "amount": "815761.0366287"
+              }
+            ],
+            "last_modified_ledger": 66025634,
+            "read_ledger": 66025652,
+            "live_until_ledger": 68942561,
+            "wasm_hash": "ba2e2579b70bb3bf1df0ce47908b4c490bb17a926d3836fd5fc033e598b556b5",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CCLZQDL5LY2DBPNNFBRKPSROGFGTT7Y7AI2SM6QUI3SUTTKA672X4PDF",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "stable",
+            "fee_bps": 10,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "USDC",
+                  "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+                  "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "10580135907",
+                "amount": "1058.0135907"
+              },
+              {
+                "asset": {
+                  "code": "USDx",
+                  "issuer": "GAVH5ZWACAY2PHPUG4FL3LHHJIYIHOFPSIUGM2KHK25CJWXHAV6QKDMN",
+                  "contract": "CDIKURWHYS4FFTR5KOQK6MBFZA2K3E26WGBQI6PXBYWZ4XIOPJHDFJKP",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "15914431447",
+                "amount": "1591.4431447"
+              }
+            ],
+            "last_modified_ledger": 66021735,
+            "read_ledger": 66025652,
+            "live_until_ledger": 68639364,
+            "wasm_hash": "616d95d8dd8ffde2d9697c930fac25dee9a06aff52dfad1c9411c682c41693ea",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CDE57N6XTUPBKYYDGQMXX7E7SLNOLFY3JEQB4MULSMR2AKTSAENGX2HC",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "constant_product",
+            "fee_bps": 10,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "XLM",
+                  "issuer": null,
+                  "contract": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "251815724482",
+                "amount": "25181.5724482"
+              },
+              {
+                "asset": {
+                  "code": "AQUA",
+                  "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+                  "contract": "CAUIKL3IYGMERDRUN6YSCLWVAKIFG5Q4YJHUKM4S4NJZQIA3BAS6OJPK",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "154692605688898",
+                "amount": "15469260.5688898"
+              }
+            ],
+            "last_modified_ledger": 66025647,
+            "read_ledger": 66025652,
+            "live_until_ledger": 68933342,
+            "wasm_hash": "ba2e2579b70bb3bf1df0ce47908b4c490bb17a926d3836fd5fc033e598b556b5",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CAB6MICC2WKRT372U3FRPKGGVB5R3FDJSMWSLPF2UJNJPYMBZ76RQVYE",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "constant_product",
+            "fee_bps": 30,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "AQUA",
+                  "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+                  "contract": "CAUIKL3IYGMERDRUN6YSCLWVAKIFG5Q4YJHUKM4S4NJZQIA3BAS6OJPK",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "264189224850395",
+                "amount": "26418922.4850395"
+              },
+              {
+                "asset": {
+                  "code": "BLND",
+                  "issuer": "GDJEHTBE6ZHUXSWFI642DCGLUOECLHPF3KSXHPXTSTJ7E3JF6MQ5EZYY",
+                  "contract": "CD25MNVTZDL4Y3XBCPCJXGXATV5WUHHOWMYFF4YBEGU5FCPGMYTVG5JY",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "9310055991233",
+                "amount": "931005.5991233"
+              }
+            ],
+            "last_modified_ledger": 66025328,
+            "read_ledger": 66025652,
+            "live_until_ledger": 68949740,
+            "wasm_hash": "ba2e2579b70bb3bf1df0ce47908b4c490bb17a926d3836fd5fc033e598b556b5",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          }
+        ],
+        "catalog_count": 388,
+        "catalog_observed": 10,
+        "source_time_ms": null,
+        "oracle_time_ms": null,
+        "network_verified": true,
+        "code_identity_verified": false,
+        "execution_authorized": false,
+        "blockers": [],
+        "coverage": "FIRST_CATALOG_PAGE_MAX10",
+        "more_catalog_pages": true
+      },
+      {
+        "venue": "soroswap",
+        "state": "PARTIAL",
+        "pools": [
+          {
+            "id": "CAM7DY53G63XA4AJRS24Z6VFYAFSSF76C3RZ45BE5YU3FQS5255OOABP",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "constant_product",
+            "fee_bps": null,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "XLM",
+                  "issuer": null,
+                  "contract": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "96784223609",
+                "amount": "9678.4223609"
+              },
+              {
+                "asset": {
+                  "code": "USDC",
+                  "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+                  "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "11208749405",
+                "amount": "1120.8749405"
+              }
+            ],
+            "last_modified_ledger": 66025607,
+            "read_ledger": 66025655,
+            "live_until_ledger": 66542681,
+            "wasm_hash": "18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          },
+          {
+            "id": "CB3CBFWCLES4VUFXDYKH3KW6SO2XJEH3SJSPX36FHLV4I544M2CI4L63",
+            "state": "OBSERVED_LEDGER_STORAGE",
+            "type": "constant_product",
+            "fee_bps": null,
+            "reserves": [
+              {
+                "asset": {
+                  "code": "AQUA",
+                  "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+                  "contract": "CAUIKL3IYGMERDRUN6YSCLWVAKIFG5Q4YJHUKM4S4NJZQIA3BAS6OJPK",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "18209378768",
+                "amount": "1820.9378768"
+              },
+              {
+                "asset": {
+                  "code": "USDC",
+                  "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+                  "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+                  "decimals": 7,
+                  "identity_status": "DERIVED_MAINNET_CLASSIC_ASSET"
+                },
+                "amount_stroops": "3585245",
+                "amount": "0.3585245"
+              }
+            ],
+            "last_modified_ledger": 66022366,
+            "read_ledger": 66025655,
+            "live_until_ledger": 66540766,
+            "wasm_hash": "18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e",
+            "code_identity_verified": false,
+            "source_time_ms": null,
+            "oracle_time_ms": null,
+            "calculation_available": false,
+            "execution_authorized": false
+          }
+        ],
+        "catalog_count": 232,
+        "catalog_observed": 2,
+        "source_time_ms": null,
+        "oracle_time_ms": null,
+        "network_verified": true,
+        "code_identity_verified": false,
+        "execution_authorized": false,
+        "blockers": [
+          "PAIR_NOT_RETURNED_ABSENCE_OR_ARCHIVAL_UNKNOWN"
+        ],
+        "requested_pairs": 3,
+        "coverage": "THREE_TARGET_PAIRS_XLM_CIRCLE_USDC_AQUA"
+      }
+    ],
+    "read_ledgers": [
+      66025652,
+      66025654,
+      66025655
+    ],
+    "ledger_consistency": "CROSSED_LEDGER",
+    "freshness": {
+      "policy_id": "quotehive-stellar-freshness-v2",
+      "purpose": "HISTORICAL_RESEARCH",
+      "claim_status": "INFERRED",
+      "observed_ms": 1797419589627,
+      "analyzed_ms": 1797419589627,
+      "capture_age_ms": 0,
+      "source_time_ms": null,
+      "oracle_time_ms": null,
+      "publication_evidence": "UNKNOWN",
+      "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+      "expires_at_ms": null,
+      "ledger_evidence": "CROSSED_LEDGER",
+      "observed_ledgers": [
+        66025652,
+        66025654,
+        66025655
+      ],
+      "age_is_veto": false,
+      "execution_authorized": false
+    },
+    "source_time_ms": null,
+    "oracle_time_ms": null,
+    "draft_authorized": false,
+    "execution_authorized": false,
+    "blockers": [
+      "SOURCE_PUBLICATION_UNKNOWN",
+      "DEPLOYED_CODE_IDENTITY_NOT_ATTESTED",
+      "BOUNDED_COVERAGE",
+      "NO_EXECUTABLE_QUOTE"
+    ]
+  }
+}

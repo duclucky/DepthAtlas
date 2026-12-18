@@ -1,0 +1,1496 @@
+{
+  "scan": {
+    "kind": "LIQUIDITY_HEALTH",
+    "network": "MAINNET",
+    "mode": "SAVED",
+    "claim_status": "INFERRED",
+    "policy_id": "quotehive-stellar-freshness-v2",
+    "analyzed_ms": 1800000000000,
+    "network_called": false,
+    "draft_authorized": false,
+    "execution_authorized": false,
+    "rows": [
+      {
+        "pair_id": "xlm-usdc",
+        "base": {
+          "code": "XLM",
+          "issuer": null
+        },
+        "quote": {
+          "code": "USDC",
+          "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+        },
+        "state": "CLEAR",
+        "score": 99,
+        "alerts": [],
+        "gaps": [],
+        "pools": [
+          {
+            "venue": "aquarius",
+            "id": "CA6PUJLBYKZKUEKLZJMKBZLEKP2OTHANDEOWSFF44FTSYLKQPIICCJBE",
+            "ledger": 66037895,
+            "base": "7079136.2864516",
+            "quote": "813754.0856155",
+            "base_change_pct": "-0.2711",
+            "quote_change_pct": "0.2724",
+            "depth_change_pct": "0.0002"
+          },
+          {
+            "venue": "native",
+            "id": "a468d41d8e9b8f3c7209651608b74b7db7ac9952dcae0cdf24871d1d9c7b0088",
+            "ledger": 66037892,
+            "base": "7398390.0135309",
+            "quote": "848963.5564150",
+            "base_change_pct": "-0.1861",
+            "quote_change_pct": "0.1872",
+            "depth_change_pct": "0.0004"
+          },
+          {
+            "venue": "soroswap",
+            "id": "CAM7DY53G63XA4AJRS24Z6VFYAFSSF76C3RZ45BE5YU3FQS5255OOABP",
+            "ledger": 66037895,
+            "base": "9721.9329856",
+            "quote": "1116.1071435",
+            "base_change_pct": "-0.4000",
+            "quote_change_pct": "0.4029",
+            "depth_change_pct": "0.0006"
+          }
+        ],
+        "depth_change_pct": "0.0003",
+        "top_venue": "native",
+        "top_share_pct": "51.0464",
+        "current": {
+          "native": {
+            "capture_id": "cd92c57b7b774456189d60cdcfa61de665a919896895735bb213143f0674ffbf",
+            "observed_ms": 1797480789167,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480789167,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519210833,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66037892
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+            "observed_ms": 1797480802920,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480802920,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519197080,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66037895,
+                66037895,
+                66037895
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        },
+        "previous": {
+          "native": {
+            "capture_id": "6278ca701840c2af25152d7b0ef43743adea613245ccd3d4ad50df75f10dd5fa",
+            "observed_ms": 1797472038531,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472038531,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527961469,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED_NOT_ATOMIC",
+              "observed_ledgers": [
+                66036142
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "f1c2ff50f3a657b090a41c2d788628f27ed1dd945740bd7933128b59a7ec5fd0",
+            "observed_ms": 1797472084904,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472084904,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527915096,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66036152,
+                66036152,
+                66036152
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        }
+      },
+      {
+        "pair_id": "xlm-aqua",
+        "base": {
+          "code": "XLM",
+          "issuer": null
+        },
+        "quote": {
+          "code": "AQUA",
+          "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA"
+        },
+        "state": "INCOMPLETE",
+        "score": null,
+        "alerts": [],
+        "gaps": [
+          "SOROSWAP_NOT_OBSERVED",
+          "PRIOR_SOROSWAP_NOT_OBSERVED"
+        ],
+        "pools": [
+          {
+            "venue": "aquarius",
+            "id": "CCY2PXGMKNQHO7WNYXEWX76L2C5BH3JUW3RCATGUYKY7QQTRILBZIFWV",
+            "ledger": 66037895,
+            "base": "3878524.4014815",
+            "quote": "2368665358.3049127",
+            "base_change_pct": "-0.0317",
+            "quote_change_pct": "0.0317",
+            "depth_change_pct": "0.0000"
+          },
+          {
+            "venue": "aquarius",
+            "id": "CDE57N6XTUPBKYYDGQMXX7E7SLNOLFY3JEQB4MULSMR2AKTSAENGX2HC",
+            "ledger": 66037895,
+            "base": "25233.3610998",
+            "quote": "15437680.2758691",
+            "base_change_pct": "-0.0178",
+            "quote_change_pct": "0.0179",
+            "depth_change_pct": "0.0000"
+          },
+          {
+            "venue": "native",
+            "id": "59fa1dc57433dcfbd2db7319d26cb3da1f28f2d8095a3ec36ad4ef9cadb0013e",
+            "ledger": 66037892,
+            "base": "452105.5201935",
+            "quote": "276591907.4092631",
+            "base_change_pct": "-0.0381",
+            "quote_change_pct": "0.0382",
+            "depth_change_pct": "0.0001"
+          }
+        ],
+        "depth_change_pct": "0.0000",
+        "top_venue": "aquarius",
+        "top_share_pct": "89.6126",
+        "current": {
+          "native": {
+            "capture_id": "b1888a7d1eff03d44e8d309cf46dcf7ce849a6a7f0e215b21a45e375c06f1cd1",
+            "observed_ms": 1797480789023,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480789023,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519210977,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66037892
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+            "observed_ms": 1797480802920,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480802920,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519197080,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66037895,
+                66037895,
+                66037895
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        },
+        "previous": {
+          "native": {
+            "capture_id": "598fecd427adcfc5a1e3f4df358d12fdd0c3931fbc12f62a3bd60b0008f06146",
+            "observed_ms": 1797472046852,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472046852,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527953148,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66036144
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "f1c2ff50f3a657b090a41c2d788628f27ed1dd945740bd7933128b59a7ec5fd0",
+            "observed_ms": 1797472084904,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472084904,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527915096,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66036152,
+                66036152,
+                66036152
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        }
+      },
+      {
+        "pair_id": "aqua-usdc",
+        "base": {
+          "code": "AQUA",
+          "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA"
+        },
+        "quote": {
+          "code": "USDC",
+          "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+        },
+        "state": "ALERT",
+        "score": 66,
+        "alerts": [
+          {
+            "code": "VENUE_CONCENTRATION",
+            "level": "ALERT",
+            "pool_id": null
+          }
+        ],
+        "gaps": [],
+        "pools": [
+          {
+            "venue": "aquarius",
+            "id": "CA6GAFOJCW4MGQQBUCQUSA3CLIH25G4SNKB2JHYKZCVWZTNW5VXMSC4O",
+            "ledger": 66037895,
+            "base": "947422652.1959294",
+            "quote": "177511.9276154",
+            "base_change_pct": "-0.2055",
+            "quote_change_pct": "0.2062",
+            "depth_change_pct": "0.0002"
+          },
+          {
+            "venue": "native",
+            "id": "0b8aafefa1a40476e886929db7ad9ea038a5ade60584737c04045c6d018871f4",
+            "ledger": 66037892,
+            "base": "71272229.8405201",
+            "quote": "13351.1275597",
+            "base_change_pct": "-0.2218",
+            "quote_change_pct": "0.2230",
+            "depth_change_pct": "0.0003"
+          },
+          {
+            "venue": "soroswap",
+            "id": "CB3CBFWCLES4VUFXDYKH3KW6SO2XJEH3SJSPX36FHLV4I544M2CI4L63",
+            "ledger": 66037895,
+            "base": "1874.893963",
+            "quote": "0.3482369",
+            "base_change_pct": "0.0000",
+            "quote_change_pct": "0.0000",
+            "depth_change_pct": "0.0000"
+          }
+        ],
+        "depth_change_pct": "0.0002",
+        "top_venue": "aquarius",
+        "top_share_pct": "93.0040",
+        "current": {
+          "native": {
+            "capture_id": "8f54e2cf7351f641db048d6b1b48565f13eb611d76772507b2c340000e4f6532",
+            "observed_ms": 1797480789168,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480789168,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519210832,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66037892
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+            "observed_ms": 1797480802920,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480802920,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519197080,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66037895,
+                66037895,
+                66037895
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        },
+        "previous": {
+          "native": {
+            "capture_id": "f0a0d7479eb982b2c6ad2e5bb9d83c36577e7542084cd3d272ad1c8b33f68d05",
+            "observed_ms": 1797472051017,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472051017,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527948983,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66036144
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "f1c2ff50f3a657b090a41c2d788628f27ed1dd945740bd7933128b59a7ec5fd0",
+            "observed_ms": 1797472084904,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472084904,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527915096,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66036152,
+                66036152,
+                66036152
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        }
+      },
+      {
+        "pair_id": "sslx-usdc",
+        "base": {
+          "code": "SSLX",
+          "issuer": "GBHFGY3ZNEJWLNO4LBUKLYOCEK4V7ENEBJGPRHHX7JU47GWHBREH37UR"
+        },
+        "quote": {
+          "code": "USDC",
+          "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+        },
+        "state": "ALERT",
+        "score": 60,
+        "alerts": [
+          {
+            "code": "VENUE_CONCENTRATION",
+            "level": "ALERT",
+            "pool_id": null
+          }
+        ],
+        "gaps": [],
+        "pools": [
+          {
+            "venue": "aquarius",
+            "id": "CDUX476HQ4JZBPLLVEVRIVXDRKAGYDNDL7OLBE5DD37JXOUFI2NACXJ5",
+            "ledger": 66037895,
+            "base": "22097.0411471",
+            "quote": "0.4015121",
+            "base_change_pct": "0.0000",
+            "quote_change_pct": "0.0000",
+            "depth_change_pct": "0.0000"
+          },
+          {
+            "venue": "native",
+            "id": "d8552731aaa12ea55cf8a87d393ba6eeb75fe11a6d2e38d83befbacc14024bdb",
+            "ledger": 66037893,
+            "base": "41268636.5306810",
+            "quote": "730.1782281",
+            "base_change_pct": "-0.4832",
+            "quote_change_pct": "0.4986",
+            "depth_change_pct": "0.0065"
+          }
+        ],
+        "depth_change_pct": "0.0065",
+        "top_venue": "native",
+        "top_share_pct": "99.9458",
+        "current": {
+          "native": {
+            "capture_id": "2ee4ec6b7ac3f605cc3098a192e22d0f7780df8ebd01ec62a7d862a4cfbfabf7",
+            "observed_ms": 1797480793421,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480793421,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519206579,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED_NOT_ATOMIC",
+              "observed_ledgers": [
+                66037893
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+            "observed_ms": 1797480802920,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480802920,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519197080,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66037895,
+                66037895,
+                66037895
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        },
+        "previous": {
+          "native": {
+            "capture_id": "b704ee8840b8331cab62f58eaaa9753e0a153b9e2144924cf8990dc9dd104b77",
+            "observed_ms": 1797472055322,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472055322,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527944678,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66036145
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "f1c2ff50f3a657b090a41c2d788628f27ed1dd945740bd7933128b59a7ec5fd0",
+            "observed_ms": 1797472084904,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472084904,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527915096,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66036152,
+                66036152,
+                66036152
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        }
+      },
+      {
+        "pair_id": "aqua-lsp",
+        "base": {
+          "code": "AQUA",
+          "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA"
+        },
+        "quote": {
+          "code": "LSP",
+          "issuer": "GAB7STHVD5BDH3EEYXPI3OM7PCS4V443PYB5FNT6CFGJVPDLMKDM24WK"
+        },
+        "state": "ALERT",
+        "score": 66,
+        "alerts": [
+          {
+            "code": "VENUE_CONCENTRATION",
+            "level": "ALERT",
+            "pool_id": null
+          }
+        ],
+        "gaps": [],
+        "pools": [
+          {
+            "venue": "aquarius",
+            "id": "CBP67KMDEOZHRJ5YM7DS4MOVYJH66YCEFCVBDBQVNTI46X37DU6KOZMB",
+            "ledger": 66037895,
+            "base": "46847.7047462",
+            "quote": "97041.1062803",
+            "base_change_pct": "0.0000",
+            "quote_change_pct": "0.0000",
+            "depth_change_pct": "0.0000"
+          },
+          {
+            "venue": "native",
+            "id": "ed9a8234de0ea1e1b3e065f617ff4948f2c4ccbcfdab9a60c801e458b2609030",
+            "ledger": 66037893,
+            "base": "589351.7346220",
+            "quote": "1242888.2996169",
+            "base_change_pct": "0.0028",
+            "quote_change_pct": "-0.0028",
+            "depth_change_pct": "0.0000"
+          }
+        ],
+        "depth_change_pct": "0.0000",
+        "top_venue": "native",
+        "top_share_pct": "92.6973",
+        "current": {
+          "native": {
+            "capture_id": "03219266cba033cd1e4d90d488b136efc3efdd6d4bbc69e402d81bdfe23b21e3",
+            "observed_ms": 1797480793777,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480793777,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519206223,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED_NOT_ATOMIC",
+              "observed_ledgers": [
+                66037893
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+            "observed_ms": 1797480802920,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480802920,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519197080,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66037895,
+                66037895,
+                66037895
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        },
+        "previous": {
+          "native": {
+            "capture_id": "fcf11d822c568fa862d5d91a2ff21f7404f6ed25065b80641b20a694c7dfd8ae",
+            "observed_ms": 1797472062857,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472062857,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527937143,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66036147
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "f1c2ff50f3a657b090a41c2d788628f27ed1dd945740bd7933128b59a7ec5fd0",
+            "observed_ms": 1797472084904,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472084904,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527915096,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66036152,
+                66036152,
+                66036152
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        }
+      },
+      {
+        "pair_id": "usdc-usdc",
+        "base": {
+          "code": "USDC",
+          "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+        },
+        "quote": {
+          "code": "USDC",
+          "issuer": "GCBYVQH3RZ4JDVFMNWETE3J6U3AW6NNGTIWNVJHNQIIEGQR4K7PLUSDC"
+        },
+        "state": "ALERT",
+        "score": 63,
+        "alerts": [
+          {
+            "code": "VENUE_CONCENTRATION",
+            "level": "ALERT",
+            "pool_id": null
+          }
+        ],
+        "gaps": [],
+        "pools": [
+          {
+            "venue": "aquarius",
+            "id": "CDRRLXLBXYVENKIUCCTFUT5WW6BW43NJMAPEMGU6VIU74LV6526OLS35",
+            "ledger": 66037895,
+            "base": "24.1867611",
+            "quote": "175.2683464",
+            "base_change_pct": "0.0000",
+            "quote_change_pct": "0.0000",
+            "depth_change_pct": "0.0000"
+          },
+          {
+            "venue": "native",
+            "id": "a2b4b94248782951d81ad0161af0de3fd43e5c50d9d8b1cd16ac1db2a83ab54f",
+            "ledger": 66037893,
+            "base": "2.6510905",
+            "quote": "2.6592794",
+            "base_change_pct": "0.0000",
+            "quote_change_pct": "0.0000",
+            "depth_change_pct": "0.0000"
+          }
+        ],
+        "depth_change_pct": "0.0000",
+        "top_venue": "aquarius",
+        "top_share_pct": "96.0817",
+        "current": {
+          "native": {
+            "capture_id": "9ed5946a07253e5a2000199557218b88cb50b470467ac4a59906eb1ae8b0eac7",
+            "observed_ms": 1797480793917,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480793917,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519206083,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED_NOT_ATOMIC",
+              "observed_ledgers": [
+                66037893
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+            "observed_ms": 1797480802920,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480802920,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519197080,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66037895,
+                66037895,
+                66037895
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        },
+        "previous": {
+          "native": {
+            "capture_id": "e83796bf4eb98679d6fd90cb58e7612c22315af92ddec8794a422ac19a92e9ba",
+            "observed_ms": 1797472066990,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472066990,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527933010,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66036148
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "f1c2ff50f3a657b090a41c2d788628f27ed1dd945740bd7933128b59a7ec5fd0",
+            "observed_ms": 1797472084904,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472084904,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527915096,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66036152,
+                66036152,
+                66036152
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        }
+      },
+      {
+        "pair_id": "xlm-yxlm",
+        "base": {
+          "code": "XLM",
+          "issuer": null
+        },
+        "quote": {
+          "code": "yXLM",
+          "issuer": "GARDNV3Q7YGT4AKSDF25LT32YSCCW4EV22Y2TV3I2PU2MMXJTEDL5T55"
+        },
+        "state": "CLEAR",
+        "score": 93,
+        "alerts": [],
+        "gaps": [],
+        "pools": [
+          {
+            "venue": "aquarius",
+            "id": "CCFGZJTHQZGDZP5PK6WMLKHKJ72ACSVMJGCI2NFR7Q6EAVSKWLJB3ZH3",
+            "ledger": 66037895,
+            "base": "1556126.9453283",
+            "quote": "4339166.6778014",
+            "base_change_pct": "0.0000",
+            "quote_change_pct": "0.0000",
+            "depth_change_pct": "0.0000"
+          },
+          {
+            "venue": "native",
+            "id": "e2a9f5911d196616998717a24bdaae599b957f46948785d3140e58116459dea0",
+            "ledger": 66037894,
+            "base": "1864009.3965861",
+            "quote": "1869616.6230902",
+            "base_change_pct": "-0.5601",
+            "quote_change_pct": "-0.5601",
+            "depth_change_pct": "-0.5601"
+          }
+        ],
+        "depth_change_pct": "-0.2349",
+        "top_venue": "aquarius",
+        "top_share_pct": "58.1932",
+        "current": {
+          "native": {
+            "capture_id": "f21ff14c7ada28193f59e98e7d8a4132eca386ada67e60242c0385b2d122bb27",
+            "observed_ms": 1797480797881,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480797881,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519202119,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66037894
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+            "observed_ms": 1797480802920,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480802920,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519197080,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66037895,
+                66037895,
+                66037895
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        },
+        "previous": {
+          "native": {
+            "capture_id": "968b3bba07b1264ac74f3e676978c83154779b9e30bc28766cc7d9e035297784",
+            "observed_ms": 1797472071142,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472071142,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527928858,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66036148
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "f1c2ff50f3a657b090a41c2d788628f27ed1dd945740bd7933128b59a7ec5fd0",
+            "observed_ms": 1797472084904,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472084904,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527915096,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66036152,
+                66036152,
+                66036152
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        }
+      },
+      {
+        "pair_id": "usdc-usdx",
+        "base": {
+          "code": "USDC",
+          "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+        },
+        "quote": {
+          "code": "USDx",
+          "issuer": "GAVH5ZWACAY2PHPUG4FL3LHHJIYIHOFPSIUGM2KHK25CJWXHAV6QKDMN"
+        },
+        "state": "WATCH",
+        "score": 68,
+        "alerts": [
+          {
+            "code": "VENUE_CONCENTRATION",
+            "level": "WATCH",
+            "pool_id": null
+          }
+        ],
+        "gaps": [],
+        "pools": [
+          {
+            "venue": "aquarius",
+            "id": "CCLZQDL5LY2DBPNNFBRKPSROGFGTT7Y7AI2SM6QUI3SUTTKA672X4PDF",
+            "ledger": 66037895,
+            "base": "1057.5200872",
+            "quote": "1591.9372146",
+            "base_change_pct": "0.0166",
+            "quote_change_pct": "-0.0110",
+            "depth_change_pct": "0.0028"
+          },
+          {
+            "venue": "native",
+            "id": "bd1f14d134d08ebed232926ed3f6d01cefd36d32c9bb4aa8fc00d97f4b64fba6",
+            "ledger": 66037894,
+            "base": "152.7916155",
+            "quote": "152.1740358",
+            "base_change_pct": "0.0205",
+            "quote_change_pct": "-0.0205",
+            "depth_change_pct": "0.0000"
+          }
+        ],
+        "depth_change_pct": "0.0025",
+        "top_venue": "aquarius",
+        "top_share_pct": "89.4838",
+        "current": {
+          "native": {
+            "capture_id": "fa46a66fd3111eb75dd92ab2220f8c32be98f8f5244e3715d28947840d0e6abe",
+            "observed_ms": 1797480798306,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480798306,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519201694,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66037894
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+            "observed_ms": 1797480802920,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480802920,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519197080,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66037895,
+                66037895,
+                66037895
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        },
+        "previous": {
+          "native": {
+            "capture_id": "9f0f1fcdaa8a319f8eb7a4cf6d1c9c74e6a0e7b91fe70134c5bb5baded843fae",
+            "observed_ms": 1797472078108,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472078108,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527921892,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66036150
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "f1c2ff50f3a657b090a41c2d788628f27ed1dd945740bd7933128b59a7ec5fd0",
+            "observed_ms": 1797472084904,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472084904,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527915096,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66036152,
+                66036152,
+                66036152
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        }
+      },
+      {
+        "pair_id": "aqua-blnd",
+        "base": {
+          "code": "AQUA",
+          "issuer": "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA"
+        },
+        "quote": {
+          "code": "BLND",
+          "issuer": "GDJEHTBE6ZHUXSWFI642DCGLUOECLHPF3KSXHPXTSTJ7E3JF6MQ5EZYY"
+        },
+        "state": "ALERT",
+        "score": 62,
+        "alerts": [
+          {
+            "code": "VENUE_CONCENTRATION",
+            "level": "ALERT",
+            "pool_id": null
+          }
+        ],
+        "gaps": [],
+        "pools": [
+          {
+            "venue": "aquarius",
+            "id": "CAB6MICC2WKRT372U3FRPKGGVB5R3FDJSMWSLPF2UJNJPYMBZ76RQVYE",
+            "ledger": 66037895,
+            "base": "26555155.2591351",
+            "quote": "926366.5926624",
+            "base_change_pct": "-0.0955",
+            "quote_change_pct": "0.0958",
+            "depth_change_pct": "0.0001"
+          },
+          {
+            "venue": "native",
+            "id": "8b89fe422fa0c4eed194594704ccf9b9e3fb146df766fca16efedacdde0ea7e0",
+            "ledger": 66037894,
+            "base": "843842.1332961",
+            "quote": "29598.1057323",
+            "base_change_pct": "0.0000",
+            "quote_change_pct": "0.0000",
+            "depth_change_pct": "0.0000"
+          }
+        ],
+        "depth_change_pct": "0.0001",
+        "top_venue": "aquarius",
+        "top_share_pct": "96.9120",
+        "current": {
+          "native": {
+            "capture_id": "e0bd0e4fcce39fe96688046ba68a741209acc61a3a2ebb1e20b1f3a2ea62f45a",
+            "observed_ms": 1797480798318,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480798318,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519201682,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66037894
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+            "observed_ms": 1797480802920,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797480802920,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2519197080,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66037895,
+                66037895,
+                66037895
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        },
+        "previous": {
+          "native": {
+            "capture_id": "5900868186c702a27d36d2ab3f0f0f0649697a9b854473506c002b833f3af2cf",
+            "observed_ms": 1797472082716,
+            "ledger_consistency": "CHANGED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472082716,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527917284,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+              "expires_at_ms": null,
+              "ledger_evidence": "CROSSED_LEDGER",
+              "observed_ledgers": [
+                66036151
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          },
+          "soroban": {
+            "capture_id": "f1c2ff50f3a657b090a41c2d788628f27ed1dd945740bd7933128b59a7ec5fd0",
+            "observed_ms": 1797472084904,
+            "ledger_consistency": "SAME_LEDGER_OBSERVED",
+            "freshness": {
+              "policy_id": "quotehive-stellar-freshness-v2",
+              "purpose": "HISTORICAL_RESEARCH",
+              "claim_status": "INFERRED",
+              "observed_ms": 1797472084904,
+              "analyzed_ms": 1800000000000,
+              "capture_age_ms": 2527915096,
+              "source_time_ms": null,
+              "oracle_time_ms": null,
+              "publication_evidence": "UNKNOWN",
+              "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+              "expires_at_ms": null,
+              "ledger_evidence": "SAME_LEDGER_OBSERVED",
+              "observed_ledgers": [
+                66036152,
+                66036152,
+                66036152
+              ],
+              "age_is_veto": false,
+              "execution_authorized": false
+            }
+          }
+        }
+      }
+    ],
+    "read_failures": [],
+    "methodology": "GEOMETRIC_RESERVE_INDEX_V1",
+    "scan_id": "c14de4047bd0e9bb807bb65ae055fed0695885bcf7b6d9c9ca39ac4becd5f04a"
+  },
+  "review": {
+    "analyzed_ms": 1797481238506,
+    "claim_status": "ASSUMED",
+    "current": {
+      "pool_capture_id": "cd92c57b7b774456189d60cdcfa61de665a919896895735bb213143f0674ffbf",
+      "soroban_capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0"
+    },
+    "draft_authorized": false,
+    "execution_authorized": false,
+    "frozen": {
+      "after_bps": "114.8516180",
+      "base_required": "195269.2415783",
+      "before_bps": "115.8781910",
+      "quote_required": "22446.4025977",
+      "spent_quote_value": "45000.0000000",
+      "state": "MISSED"
+    },
+    "kind": "PLAN_REVIEW",
+    "limit_bps": "65",
+    "network": "MAINNET",
+    "network_called": false,
+    "objective": "capital",
+    "original_bps": "64.9924692",
+    "pair_id": "xlm-usdc",
+    "plan_id": "2c00f40978c08466310f54ebe3e600552e6f48e6403a46e17f0ede08769b7859",
+    "policy_id": "quotehive-stellar-freshness-v2",
+    "replacement": {
+      "allocations": [
+        {
+          "add_base": "0.0000000",
+          "add_quote": "0.0000000",
+          "budget_percent": 0,
+          "id": "a468d41d8e9b8f3c7209651608b74b7db7ac9952dcae0cdf24871d1d9c7b0088",
+          "modeled_add_base": "0.0000000",
+          "modeled_add_quote": "0.0000000",
+          "quote_rounding_buffer": "0.0000000",
+          "quote_value": "0.0000000",
+          "venue": "native"
+        },
+        {
+          "add_base": "347145.3183616",
+          "add_quote": "39904.7157292",
+          "budget_percent": 80,
+          "id": "CA6PUJLBYKZKUEKLZJMKBZLEKP2OTHANDEOWSFF44FTSYLKQPIICCJBE",
+          "modeled_add_base": "347145.3183616",
+          "modeled_add_quote": "39904.7157292",
+          "quote_rounding_buffer": "0.0000000",
+          "quote_value": "80000.0000000",
+          "venue": "aquarius"
+        }
+      ],
+      "plan_id": "2cadf518df3d6d3d7346f6c42362f3c24d9810e99414f104b35db753c16ae1a0",
+      "spent_quote": "80000.0000000",
+      "target_met": false,
+      "weights_changed": true,
+      "worst_bps": "114.0777886"
+    },
+    "sources": [
+      {
+        "capture_id": "cd92c57b7b774456189d60cdcfa61de665a919896895735bb213143f0674ffbf",
+        "freshness": {
+          "age_is_veto": false,
+          "analyzed_ms": 1797481238506,
+          "capture_age_ms": 449339,
+          "claim_status": "INFERRED",
+          "execution_authorized": false,
+          "expires_at_ms": null,
+          "ledger_evidence": "CROSSED_LEDGER",
+          "observed_ledgers": [
+            66037892
+          ],
+          "observed_ms": 1797480789167,
+          "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+          "oracle_time_ms": null,
+          "policy_id": "quotehive-stellar-freshness-v2",
+          "publication_evidence": "UNKNOWN",
+          "purpose": "HISTORICAL_RESEARCH",
+          "source_time_ms": null
+        },
+        "ledger_consistency": "CHANGED",
+        "observed_ms": 1797480789167,
+        "source": "https://horizon.stellar.org/"
+      },
+      {
+        "capture_id": "aba2f53944de86cd5bd6530e3fcbc2e36221025a4caa53062cd9f7537247eef0",
+        "freshness": {
+          "age_is_veto": false,
+          "analyzed_ms": 1797481238506,
+          "capture_age_ms": 435586,
+          "claim_status": "INFERRED",
+          "execution_authorized": false,
+          "expires_at_ms": null,
+          "ledger_evidence": "SAME_LEDGER_OBSERVED",
+          "observed_ledgers": [
+            66037895,
+            66037895,
+            66037895
+          ],
+          "observed_ms": 1797480802920,
+          "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+          "oracle_time_ms": null,
+          "policy_id": "quotehive-stellar-freshness-v2",
+          "publication_evidence": "UNKNOWN",
+          "purpose": "HISTORICAL_RESEARCH",
+          "source_time_ms": null
+        },
+        "ledger_consistency": "SAME_LEDGER_OBSERVED",
+        "observed_ms": 1797480802920,
+        "source": "https://mainnet.sorobanrpc.com"
+      }
+    ],
+    "state": "NO_FUNDED_TARGET"
+  }
+}

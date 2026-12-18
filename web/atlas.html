@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DepthAtlas · Stellar liquidity planning</title>
+<meta name="description" content="Test liquidity withdrawals on Stellar. Compare funding plans and inspect the public ledgers behind nine markets.">
+<link rel="stylesheet" href="/atlas.css"><script defer src="/atlas.js"></script><script defer src="/brief.js"></script></head>
+<body><header><div class="wrap nav">
+<a class="brand" href="/atlas"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 4h12a16 16 0 0 1 0 32H5V4ZM11 10h6a10 10 0 0 1 0 20h-6V10ZM17 16a4 4 0 0 1 0 8Z"/></svg>DepthAtlas</a>
+<nav><a href="/atlas#plan">Allocation</a><a href="/performance">Performance</a><a href="/demo#play">90s demo</a></nav>
+<a class="desk" href="/workspace#decisions">Workspace ↗</a></div></header>
+<main class="wrap">
+<div class="status"><span id="state" role="status">Checking Stellar Mainnet…</span><div><button id="refresh">Refresh</button> <button id="fallback" hidden>Use archive</button></div></div>
+<section id="intro">
+<div class="hero"><div class="pitch"><div class="eyebrow">STELLAR &nbsp; / &nbsp; LIQUIDITY PLANNING</div>
+<h1>Where should<br>your liquidity <em>go?</em></h1>
+<p>Simulate a withdrawal across nine Stellar markets. See which pools need capital and how far your budget can take you.</p>
+<div class="actions"><a class="primary" href="#plan">Build a plan <span>↓</span></a><a class="ghost" href="/demo#play">▷ &nbsp; Watch 90s demo</a></div>
+<small>Public Mainnet data &nbsp;·&nbsp; No wallet &nbsp;·&nbsp; Simulation only</small></div>
+<div class="atlas"><div class="charthead"><strong>Liquidity map</strong><span id="mapnote">Before funding</span></div>
+<svg id="map" viewBox="0 0 520 330" role="group" aria-label="Select a Stellar asset to inspect its native pools"></svg>
+<div id="focus">Select an asset to inspect its exposure.</div></div></div>
+<div id="stats" class="stats"></div>
+</section>
+<section id="plan"><div class="kicker">01 &nbsp;/&nbsp; STRESS TEST</div><div class="heading"><h2>Allocate capital</h2><span id="asof"></span></div>
+<form id="controls"><label>Budget · USDC<input id="budget" type="number" value="100000" min="1" max="1000000000" required></label>
+<label>Trade · USDC<input id="trade" type="number" value="100" min="1" max="100000000" required></label>
+<label>Cost limit · %<input id="limit" type="number" value="1" step="0.01" min="0.01" max="50" required></label>
+<label>Liquidity removed<select id="exit"><option>0</option><option>10</option><option>25</option><option selected>50</option><option>75</option><option>90</option></select></label>
+<label>Objective<select id="objective"><option value="capital">Capital efficiency</option><option value="robust">Resilience ±20%</option></select></label>
+<button class="primary" id="run" type="submit">Run scenario →</button></form>
+<p id="message" role="status"></p>
+<div id="result" hidden><div class="compare"><div><h3 id="takeaway"></h3><p id="reason"></p></div><div id="meters"></div></div>
+<div class="heading"><h3>Market breakdown</h3><div class="actions"><button id="all">All markets</button><button id="pdf" class="desk">Download PDF ↓</button></div></div>
+<div id="rows"></div><p class="hint">Select a market for its rationale, pool and ledger. Costs are modeled for both directions. USDC* has a different issuer from Circle USDC.</p>
+<div id="evidence"></div>
+</div></section>
+<section id="performance"><div class="kicker">02 &nbsp;/&nbsp; PERFORMANCE &amp; METHODOLOGY</div>
+<div class="heading"><h2>Test the plan over time</h2><a href="/performance">Open performance ↗</a></div>
+<p>Decide using an earlier observation, then check the same allocation one hour later. Each test covers nine native markets under your selected withdrawal.</p>
+<div class="actions periods"><select id="period" aria-label="Replay period"><option value="24">Last 24 hours</option><option value="72">Last 72 hours</option><option value="168">Last 7 days</option></select><button class="primary" id="test">Run comparison →</button><button id="export" hidden>Export JSON ↓</button></div>
+<div id="metrics" aria-live="polite"></div>
+<details><summary>How the model works</summary><p>We mark assets in Circle USDC using Stellar native liquidity pools. We split the budget into 90 equal caps and fund markets that can reach the cost limit with the fewest caps first. The resilience objective also tests price changes of ±20%. A market passes when the modeled cost for the trade stays within the limit in both directions.</p>
+<p>The withdrawal removes existing reserves. The proposed liquidity is hypothetical. At the next observation we carry the proposed position forward using the changed reserve ratio. We skip missing hourly endpoints. Volume weights use up to six hours of prior observations and require at least one reported trade interval per pair. Compare each baseline with DepthAtlas on its own matched hours. Wins count hours with more passing markets. Ties and losses are shown separately.</p>
+<p>Native pools only. The model excludes order books, split routes, Soroban pool fees, arbitrage, fees earned and execution. Reports describe short historical simulations, with no guarantee of future performance.</p></details>
+</section>
+<section class="roles"><article><h3>Token issuers</h3><p>Pick your asset on the map. See the markets at risk and the budget each would need.</p><a href="/workspace#decisions">Open protocol desk ↗</a></article>
+<article><h3>DeFi protocols</h3><p>Simulate a pool outage and inspect how it changes alternative paths to USDC.</p><a href="/workspace#decisions">Explore stress tests ↗</a></article>
+<article><h3>Liquidity managers</h3><p>Compare a targeted allocation with equal, pool value and volume weights.</p><a href="#performance">Check performance ↑</a></article></section>
+<footer>DepthAtlas &nbsp; / &nbsp; Stellar Mainnet <span>Read only · No signing or submission</span></footer>
+</main></body></html>

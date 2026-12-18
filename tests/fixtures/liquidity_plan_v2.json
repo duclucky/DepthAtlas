@@ -1,0 +1,451 @@
+{
+  "kind": "LIQUIDITY_PLAN",
+  "engine_version": "quotehive-liquidity-planner-v2",
+  "claim_status": "ASSUMED",
+  "calculation_status": "OFFLINE_SIMULATION",
+  "network": "MAINNET",
+  "pair_id": "xlm-usdc",
+  "base": {
+    "code": "XLM",
+    "issuer": null
+  },
+  "quote": {
+    "code": "USDC",
+    "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+  },
+  "params": {
+    "pair_id": "xlm-usdc",
+    "budget_quote": "100000",
+    "reference_price": "0.1155",
+    "trade_quote": "5000",
+    "max_shortfall_bps": "100",
+    "include_aquarius": false,
+    "pool_capture_id": "db1f82a1f8c12336a6b584d8df4353fad39422787f043c0b0da1c1acc1d27ed6",
+    "soroban_capture_id": "960dd6e45f982fe0f226ce14fa481d882aed7967568816f42aaad3b4e7022b94",
+    "inventory": {
+      "base_balance": "500000",
+      "quote_balance": "50000",
+      "base_keep": "100000",
+      "quote_keep": "10000"
+    },
+    "pool_limits": []
+  },
+  "analyzed_ms": 1800000000000,
+  "sources": [
+    {
+      "capture_id": "db1f82a1f8c12336a6b584d8df4353fad39422787f043c0b0da1c1acc1d27ed6",
+      "source": "https://horizon.stellar.org/",
+      "observed_ms": 1797420701442,
+      "ledger_consistency": "CHANGED",
+      "freshness": {
+        "policy_id": "quotehive-stellar-freshness-v2",
+        "purpose": "HISTORICAL_RESEARCH",
+        "claim_status": "INFERRED",
+        "observed_ms": 1797420701442,
+        "analyzed_ms": 1800000000000,
+        "capture_age_ms": 2579298558,
+        "source_time_ms": null,
+        "oracle_time_ms": null,
+        "publication_evidence": "UNKNOWN",
+        "oracle_requirement": "NOT_CONFIGURED_FOR_PUBLIC_READ",
+        "expires_at_ms": null,
+        "ledger_evidence": "CROSSED_LEDGER",
+        "observed_ledgers": [
+          66025877
+        ],
+        "age_is_veto": false,
+        "execution_authorized": false
+      }
+    },
+    {
+      "capture_id": "960dd6e45f982fe0f226ce14fa481d882aed7967568816f42aaad3b4e7022b94",
+      "source": "https://mainnet.sorobanrpc.com",
+      "observed_ms": 1797419996949,
+      "ledger_consistency": "CROSSED_LEDGER",
+      "freshness": {
+        "policy_id": "quotehive-stellar-freshness-v2",
+        "purpose": "HISTORICAL_RESEARCH",
+        "claim_status": "INFERRED",
+        "observed_ms": 1797419996949,
+        "analyzed_ms": 1800000000000,
+        "capture_age_ms": 2580003051,
+        "source_time_ms": null,
+        "oracle_time_ms": null,
+        "publication_evidence": "UNKNOWN",
+        "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+        "expires_at_ms": null,
+        "ledger_evidence": "CROSSED_LEDGER",
+        "observed_ledgers": [
+          66025735,
+          66025736,
+          66025736
+        ],
+        "age_is_veto": false,
+        "execution_authorized": false
+      }
+    }
+  ],
+  "excluded_pools": [
+    {
+      "id": "CA6PUJLBYKZKUEKLZJMKBZLEKP2OTHANDEOWSFF44FTSYLKQPIICCJBE",
+      "venue": "aquarius",
+      "reason": "AQUARIUS_ASSUMPTION_NOT_ENABLED"
+    },
+    {
+      "id": "CAM7DY53G63XA4AJRS24Z6VFYAFSSF76C3RZ45BE5YU3FQS5255OOABP",
+      "venue": "soroswap",
+      "reason": "FEE_UNKNOWN"
+    }
+  ],
+  "model_pools": [
+    {
+      "id": "a468d41d8e9b8f3c7209651608b74b7db7ac9952dcae0cdf24871d1d9c7b0088",
+      "venue": "native",
+      "reserve_base": "7287557.1955854",
+      "reserve_quote": "841679.7836802",
+      "fee_bps": 30,
+      "model_status": "VERIFIED_PROTOCOL_FORMULA",
+      "capture_id": "db1f82a1f8c12336a6b584d8df4353fad39422787f043c0b0da1c1acc1d27ed6",
+      "fee_placement": "INPUT"
+    }
+  ],
+  "method": "FUNDED_10_PERCENT_GRID_NATIVE_INPUT_FEE_AQUARIUS_ARCHIVED_OUTPUT_FEE",
+  "execution_authorized": false,
+  "draft_authorized": false,
+  "network_called": false,
+  "llm_used": false,
+  "assumptions": [
+    "Balances and retained amounts are manual user inputs, not wallet-verified holdings.",
+    "Available base and quote are checked separately; no purchase or conversion of missing assets is assumed.",
+    "Pool caps apply to newly added capital valued at the scenario reference; existing pool reserves remain modeled.",
+    "Base funding is whole stroops; quote funding is rounded up to fund the proportional model conservatively.",
+    "The quote rounding buffer is charged to funding and is not counted as additional modeled liquidity.",
+    "Aquarius uses an archived Certora source output-fee equation; deployed code identity remains UNKNOWN.",
+    "Budget is total added capital valued in quote units at the user reference price.",
+    "Each buy and sell starts from the same independent scenario; trades are not sequential.",
+    "The modeled route divides input by current input reserves; it is not a verified router or optimal execution path.",
+    "Required scenarios are current, 25% withdrawal of existing liquidity, and base price +/-20% with frictionless constant-product repricing.",
+    "Trade size 4x and largest-pool outage are diagnostics outside the configured acceptance target.",
+    "No future volume, rewards, yield, profit, trustline eligibility or transaction success is predicted.",
+    "Observed pools have separate clocks and bounded venue coverage; deployment source identity is not attested."
+  ],
+  "formula_source": "https://github.com/stellar/stellar-protocol/blob/master/core/cap-0038.md",
+  "freshness": {
+    "policy_id": "quotehive-stellar-freshness-v2",
+    "purpose": "HISTORICAL_RESEARCH",
+    "claim_status": "INFERRED",
+    "observed_ms": 1797420701442,
+    "analyzed_ms": 1800000000000,
+    "capture_age_ms": 2579298558,
+    "source_time_ms": null,
+    "oracle_time_ms": null,
+    "publication_evidence": "UNKNOWN",
+    "oracle_requirement": "NOT_USED_BY_RESERVE_MODEL",
+    "expires_at_ms": null,
+    "ledger_evidence": "UNKNOWN",
+    "observed_ledgers": [],
+    "age_is_veto": false,
+    "execution_authorized": false
+  },
+  "state": "NO_FUNDED_GRID_PLAN_MEETS_TARGET",
+  "candidates_evaluated": 11,
+  "baseline": {
+    "worst_shortfall_bps": "108.5009148",
+    "scenarios": [
+      {
+        "id": "current",
+        "required": true,
+        "available": true,
+        "buy_base_out": "42907.7402535",
+        "sell_quote_out": "4955.4557053",
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "43290.0432900",
+        "worst_shortfall_bps": "89.0885894",
+        "buy_shortfall_bps": "88.3120015",
+        "sell_shortfall_bps": "89.0885894"
+      },
+      {
+        "id": "external_withdrawal_25pct",
+        "required": true,
+        "available": true,
+        "buy_base_out": "42823.6943515",
+        "sell_quote_out": "4945.7495426",
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "43290.0432900",
+        "worst_shortfall_bps": "108.5009148",
+        "buy_shortfall_bps": "107.7266049",
+        "sell_shortfall_bps": "108.5009148"
+      },
+      {
+        "id": "base_price_down_20pct",
+        "required": true,
+        "available": true,
+        "buy_base_out": "53597.4271682",
+        "sell_quote_out": "4952.0143803",
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "54112.5541125",
+        "worst_shortfall_bps": "95.9712394",
+        "buy_shortfall_bps": "95.1954594",
+        "sell_shortfall_bps": "95.9712394"
+      },
+      {
+        "id": "base_price_up_20pct",
+        "required": true,
+        "available": true,
+        "buy_base_out": "35774.8026590",
+        "sell_quote_out": "4957.9990558",
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "36075.0360750",
+        "worst_shortfall_bps": "84.0018884",
+        "buy_shortfall_bps": "83.2247030",
+        "sell_shortfall_bps": "84.0018884"
+      },
+      {
+        "id": "trade_size_4x",
+        "required": false,
+        "available": true,
+        "buy_base_out": "168651.9892327",
+        "sell_quote_out": "19477.7917440",
+        "buy_input_quote": "20000.0000000",
+        "sell_input_base": "173160.1731601",
+        "worst_shortfall_bps": "261.1041280",
+        "buy_shortfall_bps": "260.3476219",
+        "sell_shortfall_bps": "261.1041280"
+      },
+      {
+        "id": "largest_pool_unavailable",
+        "required": false,
+        "available": false,
+        "buy_base_out": null,
+        "sell_quote_out": null,
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "43290.0432900",
+        "worst_shortfall_bps": "10000.0000000",
+        "buy_shortfall_bps": "10000.0000000",
+        "sell_shortfall_bps": "10000.0000000"
+      }
+    ],
+    "largest_modeled_pool_share_bps": "10000.0000000"
+  },
+  "recommendation": {
+    "target_met": false,
+    "funding_feasible": true,
+    "worst_shortfall_bps": "103.8808276",
+    "spent_quote_value": "79999.9999999",
+    "unallocated_quote_value": "20000.0000001",
+    "base_required": "346327.1502278",
+    "quote_required": "39999.2141486",
+    "largest_modeled_pool_share_bps": "10000.0000000",
+    "allocations": [
+      {
+        "id": "a468d41d8e9b8f3c7209651608b74b7db7ac9952dcae0cdf24871d1d9c7b0088",
+        "venue": "native",
+        "budget_percent": 80,
+        "quote_value": "79999.9999999",
+        "add_base": "346327.1502278",
+        "add_quote": "39999.2141486",
+        "modeled_add_base": "346327.1502278",
+        "modeled_add_quote": "39999.2141486",
+        "quote_rounding_buffer": "0.0000000"
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "current",
+        "required": true,
+        "available": true,
+        "buy_base_out": "42919.2045206",
+        "sell_quote_out": "4956.7796726",
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "43290.0432900",
+        "worst_shortfall_bps": "86.4406548",
+        "buy_shortfall_bps": "85.6637558",
+        "sell_shortfall_bps": "86.4406548"
+      },
+      {
+        "id": "external_withdrawal_25pct",
+        "required": true,
+        "available": true,
+        "buy_base_out": "42843.6970751",
+        "sell_quote_out": "4948.0595862",
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "43290.0432900",
+        "worst_shortfall_bps": "103.8808276",
+        "buy_shortfall_bps": "103.1059757",
+        "sell_shortfall_bps": "103.8808276"
+      },
+      {
+        "id": "base_price_down_20pct",
+        "required": true,
+        "available": true,
+        "buy_base_out": "53613.4272238",
+        "sell_quote_out": "4953.4926119",
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "54112.5541125",
+        "worst_shortfall_bps": "93.0147762",
+        "buy_shortfall_bps": "92.2386491",
+        "sell_shortfall_bps": "93.0147762"
+      },
+      {
+        "id": "base_price_up_20pct",
+        "required": true,
+        "available": true,
+        "buy_base_out": "35783.5325751",
+        "sell_quote_out": "4959.2088801",
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "36075.0360750",
+        "worst_shortfall_bps": "81.5822398",
+        "buy_shortfall_bps": "80.8047702",
+        "sell_shortfall_bps": "81.5822398"
+      },
+      {
+        "id": "trade_size_4x",
+        "required": false,
+        "available": true,
+        "buy_base_out": "168829.2440843",
+        "sell_quote_out": "19498.2623026",
+        "buy_input_quote": "20000.0000000",
+        "sell_input_base": "173160.1731601",
+        "worst_shortfall_bps": "250.8688487",
+        "buy_shortfall_bps": "250.1111542",
+        "sell_shortfall_bps": "250.8688487"
+      },
+      {
+        "id": "largest_pool_unavailable",
+        "required": false,
+        "available": false,
+        "buy_base_out": null,
+        "sell_quote_out": null,
+        "buy_input_quote": "5000.0000000",
+        "sell_input_base": "43290.0432900",
+        "worst_shortfall_bps": "10000.0000000",
+        "buy_shortfall_bps": "10000.0000000",
+        "sell_shortfall_bps": "10000.0000000"
+      }
+    ]
+  },
+  "frontier": [
+    {
+      "budget_percent": 0,
+      "constraints_feasible": true,
+      "worst_shortfall_bps": "108.5009148",
+      "spent_quote_value": "0.0000000"
+    },
+    {
+      "budget_percent": 10,
+      "constraints_feasible": true,
+      "worst_shortfall_bps": "107.8918832",
+      "spent_quote_value": "10000.0000000"
+    },
+    {
+      "budget_percent": 20,
+      "constraints_feasible": true,
+      "worst_shortfall_bps": "107.2922756",
+      "spent_quote_value": "20000.0000000"
+    },
+    {
+      "budget_percent": 30,
+      "constraints_feasible": true,
+      "worst_shortfall_bps": "106.7018750",
+      "spent_quote_value": "29999.9999999"
+    },
+    {
+      "budget_percent": 40,
+      "constraints_feasible": true,
+      "worst_shortfall_bps": "106.1204706",
+      "spent_quote_value": "40000.0000000"
+    },
+    {
+      "budget_percent": 50,
+      "constraints_feasible": true,
+      "worst_shortfall_bps": "105.5478588",
+      "spent_quote_value": "50000.0000000"
+    },
+    {
+      "budget_percent": 60,
+      "constraints_feasible": true,
+      "worst_shortfall_bps": "104.9838414",
+      "spent_quote_value": "60000.0000000"
+    },
+    {
+      "budget_percent": 70,
+      "constraints_feasible": true,
+      "worst_shortfall_bps": "104.4282266",
+      "spent_quote_value": "70000.0000000"
+    },
+    {
+      "budget_percent": 80,
+      "constraints_feasible": true,
+      "worst_shortfall_bps": "103.8808276",
+      "spent_quote_value": "79999.9999999"
+    },
+    {
+      "budget_percent": 90,
+      "constraints_feasible": false,
+      "worst_shortfall_bps": null,
+      "spent_quote_value": null
+    },
+    {
+      "budget_percent": 100,
+      "constraints_feasible": false,
+      "worst_shortfall_bps": null,
+      "spent_quote_value": null
+    }
+  ],
+  "plan_id": "7eb06091ee9f2c353be8ad90c28b7c070a5f6654075db2fb02d7b61dad83dbef",
+  "inventory": {
+    "claim_status": "PROVIDED",
+    "verification": "MANUAL_UNVERIFIED",
+    "base_balance": "500000.0000000",
+    "quote_balance": "50000.0000000",
+    "base_keep": "100000.0000000",
+    "quote_keep": "10000.0000000",
+    "base_available": "400000.0000000",
+    "quote_available": "40000.0000000",
+    "spendable_quote_value": "86200.0000000"
+  },
+  "pool_limits": [
+    {
+      "id": "a468d41d8e9b8f3c7209651608b74b7db7ac9952dcae0cdf24871d1d9c7b0088",
+      "max_quote_value": "100000.0000000"
+    }
+  ],
+  "unconstrained_comparison": {
+    "status": "COMPARISON_ONLY_NOT_A_FUNDED_PLAN",
+    "target_met": false,
+    "worst_shortfall_bps": "102.8099594",
+    "spent_quote_value": "100000.0000000",
+    "base_required": "432908.9377852",
+    "quote_required": "49999.0176858",
+    "missing_base": "32908.9377852",
+    "missing_quote": "9999.0176858",
+    "pool_limit_violations": [],
+    "allocations": [
+      {
+        "id": "a468d41d8e9b8f3c7209651608b74b7db7ac9952dcae0cdf24871d1d9c7b0088",
+        "venue": "native",
+        "budget_percent": 100,
+        "quote_value": "100000.0000000",
+        "add_base": "432908.9377852",
+        "add_quote": "49999.0176858",
+        "modeled_add_base": "432908.9377852",
+        "modeled_add_quote": "49999.0176858",
+        "quote_rounding_buffer": "0.0000000"
+      }
+    ]
+  },
+  "constraint_statistics": {
+    "total_candidates": 11,
+    "funded_candidates": 9,
+    "rejected_inventory": 2,
+    "rejected_pool_limits": 0
+  },
+  "funding": {
+    "base_used": "346327.1502278",
+    "quote_used": "39999.2141486",
+    "base_remaining": "153672.8497722",
+    "quote_remaining": "10000.7858514",
+    "base_spendable_remaining": "53672.8497722",
+    "quote_spendable_remaining": "0.7858514"
+  }
+}

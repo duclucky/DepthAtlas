@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DepthAtlas · Stellar Markets</title>
+  <link rel="stylesheet" href="/mainnet.css"><script src="/planner.js" defer></script><script src="/health.js" defer></script><script src="/strategy.js" defer></script><script src="/intelligence.js" defer></script><script src="/radar.js" defer></script><script src="/decisions.js" defer></script><script src="/mainnet.js" defer></script>
+</head>
+<body>
+<svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-market" viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-5 4 3 6-8"/></symbol>
+  <symbol id="i-pools" viewBox="0 0 24 24"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5v5h5M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 14A9.4 9.4 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3v.1"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 14-3l3 4M3 14l3 4a8.5 8.5 0 0 0 14-3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2L4 5v6q0 7 8 11 8-4 8-11V5zM8 12l3 3 5-6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+</svg>
+<header><div class="wrap bar">
+  <a class="brand" href="#decisions"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h12a16 16 0 0 1 0 32H5V4Z"/><path d="M11 10h6a10 10 0 0 1 0 20h-6V10Z"/><path d="M17 16a4 4 0 0 1 0 8Z"/></svg>DepthAtlas</a>
+  <nav aria-label="Main navigation">
+    <a id="nav-decisions" href="#decisions" hidden>Overview</a>
+    <a id="nav-market" href="#market"><svg><use href="#i-market"/></svg>Market</a>
+    <a id="nav-planner" href="#planner"><svg><use href="#i-pools"/></svg>Planner</a>
+    <a id="nav-strategy" href="#strategy" hidden><svg><use href="#i-market"/></svg>Strategy</a>
+    <a id="nav-health" href="#health" hidden><svg><use href="#i-market"/></svg>Health</a>
+    <a id="nav-pools" href="#pools"><svg><use href="#i-pools"/></svg>Pools</a>
+    <a id="nav-account" href="#account"><svg><use href="#i-user"/></svg>Accounts</a>
+    <a id="nav-evidence" href="#evidence"><svg><use href="#i-doc"/></svg>Evidence</a>
+  </nav>
+  <div class="tools"><span class="network" id="network"><i></i>Stellar Mainnet</span>
+    <button class="icon" id="theme" aria-label="Switch to light mode" title="Switch theme"><svg><use id="theme-symbol" href="#i-sun"/></svg></button>
+    <button class="icon" id="help" aria-label="About DepthAtlas" title="About DepthAtlas"><svg><use href="#i-help"/></svg></button>
+  </div>
+</div></header>
+<main class="wrap">
+  <div id="service-error" class="error" role="alert"></div>
+  <section id="decisions-view" hidden aria-label="Liquidity decisions">
+    <div class="guide-banner" id="guide-banner" hidden>
+      <div><small>INTERACTIVE DEMO · 90 SECONDS</small>
+        <strong>Can 100,000 USDC protect nine Stellar markets?</strong>
+        <p>Simulate a liquidity shock, compare two funding plans and check the next 12 hours.</p>
+      </div>
+      <a class="primary" href="/demo#play">▶ Start guided demo</a>
+    </div>
+    <div class="ds-head">
+      <div><small class="ds-eyebrow">STELLAR MAINNET / READ ONLY</small>
+        <h1>Liquidity decisions</h1><p>Find where adding liquidity could bring trading costs below your target.</p></div>
+      <div class="ds-tools"><button class="secondary" id="ds-export" disabled>Export scan ↓</button>
+        <button class="primary" id="ds-run">Run scanner</button></div>
+    </div>
+    <div class="ds-inputs">
+      <label>Market evidence<select id="ds-source"><option value="bundle">Archived demo</option><option value="history">Recorded · last 24h</option></select></label>
+        <label>Capital budget · USDC<input id="ds-budget" value="100000" inputmode="decimal"></label>
+      <label>Trade · USDC<input id="ds-trade" value="1000" inputmode="decimal"></label>
+      <label>Max cost · 100 bps = 1%<input id="ds-target" value="100" inputmode="decimal"></label>
+      <label>Stress model<select id="ds-objective"><option value="capital">Standard · 4 cases</option><option value="robust">Robust · 6 cases</option></select></label>
+    </div>
+    <p id="ds-status" role="status"></p>
+    <div id="ds-body" hidden>
+      <div class="ds-kpis" id="ds-kpis"></div>
+      <section class="ds-box radar" aria-label="Liquidity intelligence">
+        <div class="rd-navigation" role="group" aria-label="Intelligence view">
+          <button type="button" id="rd-map">Liquidity map</button>
+          <button type="button" id="rd-shock">Contagion</button>
+          <button type="button" id="rd-benchmark">Benchmark</button>
+          <button type="button" id="rd-desk">Protocol desk</button>
+          <button type="button" id="rd-alerts">Early warning</button>
+          <button type="button" id="rd-report">Protocol report</button>
+        </div>
+        <div class="rd-head"><div><h2 id="rd-title"></h2><p id="rd-asof"></p></div>
+          <label>Focus asset<select id="rd-focus"></select></label>
+        </div>
+        <div id="rd-view"></div>
+      </section>
+      <section class="ds-box fd" aria-labelledby="fd-title">
+        <div class="ds-heading">
+          <div><small class="ds-eyebrow">SHARED BUDGET / 9 NATIVE POOLS</small>
+            <h2 id="fd-title">Liquidity fire drill</h2></div>
+          <button class="secondary" id="fd-demo" type="button">Run archived $100 trade demo</button>
+        </div>
+        <p id="fd-caption"></p>
+        <div id="fd-live">
+          <div id="fd-exits" role="group" aria-label="Share of existing reserves withdrawn"></div>
+          <div class="fd-compare">
+            <div id="fd-bars"></div>
+            <div class="fd-callout" aria-live="polite"><small id="fd-label"></small><strong id="fd-delta"></strong><p id="fd-summary"></p></div>
+          </div>
+          <p id="fd-replay"></p>
+          <details id="fd-details">
+            <summary>Compare all nine markets &amp; token requirements</summary>
+            <div id="fd-plan"></div>
+            <p class="ds-note">Amounts use saved prices. A deferred market could meet the target alone. Unmet means no tested allocation worked. * Different USDC issuers.</p>
+          </details>
+          <p class="ds-note">Simulation · maximize markets on target in 90 budget steps. Only existing reserves leave. Fees included. Assumes both tokens are available. No trades or deposits.</p>
+        </div>
+      </section>
+      <div class="ds-grid">
+        <section class="ds-box">
+          <div class="ds-heading"><h2>Opportunity scanner</h2><small>Separate budget per pair · priority / 100</small></div>
+          <div class="table-wrap"><table aria-label="Ranked native markets">
+            <thead><tr><th>Market</th><th>Priority</th><th>Worst · bps</th><th>Gain / $1k¹</th><th>Capital needed</th></tr></thead>
+            <tbody id="ds-list"></tbody>
+          </table></div>
+          <p class="ds-note">¹ Reduction in worst shortfall (bps) for 1,000 USDC added. “Unmet” means no 5% step met the target. * Different USDC issuers.</p>
+        </section>
+        <section class="ds-box ds-detail" id="ds-detail" tabindex="-1" aria-labelledby="ds-name">
+          <button id="ds-return" type="button">↑ Back to ranking</button>
+          <div class="ds-heading"><h2 id="ds-name"></h2><span id="ds-priority"></span></div>
+          <div id="ds-case"></div>
+          <div class="ds-links">
+            <button class="primary" id="ds-planner">Open Planner ↗</button><button class="secondary" id="ds-inspect">LP risk ↓</button>
+            <button class="secondary" id="ds-backtest">Backtest ↗</button><button class="secondary" id="ds-portfolio">Portfolio ↗</button>
+          </div>
+          <p id="ds-transfer" role="status"></p><button class="secondary" id="ds-cap" hidden>Open with capped budget</button>
+          <details><summary>Score &amp; Stellar evidence</summary><div id="ds-proof"></div></details>
+        </section>
+      </div>
+      <section class="ds-box ds-lp" id="ds-lp">
+        <div class="ds-heading"><h2 id="ds-lp-name"></h2><small>Stellar native LP shares</small></div>
+        <p>Compare an LP position with holding its two tokens. Change markets in the scanner above.</p>
+        <div class="ds-inputs">
+          <label>Position · USDC<input id="ds-position" inputmode="decimal" value="10000"></label>
+          <label>Rebalancing cost · USDC<input id="ds-cost" inputmode="decimal" value="12"></label>
+          <label>Assumed pool turnover · USDC<input id="ds-volume" inputmode="decimal" placeholder="Optional for fee scenario"></label>
+          <button class="primary" id="ds-risk">Analyze LP risk</button>
+        </div>
+        <div id="ds-public" hidden>
+          <label>Public Stellar account<input id="ds-address" autocomplete="off" maxlength="56" spellcheck="false" placeholder="G…"></label>
+          <button class="secondary" id="ds-read">Read public position</button>
+          <small>Explicit Horizon lookup only. Matched native shares replace the position amount. No wallet connection or address storage.</small>
+        </div>
+        <p id="ds-risk-status" role="status"></p><div id="ds-output" hidden></div>
+      </section>
+    </div>
+  </section>
+  <section class="feed-strip" id="feed-strip" aria-label="Market data source" hidden>
+    <div class="segments"><button id="feed-saved" type="button">Saved data</button><button id="feed-live" type="button">Read Mainnet</button></div>
+    <span id="feed-summary" role="status"></span>
+    <a href="#evidence">Source details ↗</a>
+  </section>
+  <section id="strategy-view" hidden aria-labelledby="lab-title">
+    <div class="headline">
+      <div><small>STELLAR MAINNET · SAVED DATA · READ ONLY</small><h1 id="lab-title">Strategy lab</h1></div>
+      <div class="segments"><button id="lab-backtest" aria-pressed="true">Backtesting</button><button id="lab-portfolio" aria-pressed="false">Portfolio optimizer</button><button id="lab-timeline" hidden>History</button><button id="lab-intelligence" hidden>Portfolio intelligence</button></div>
+    </div>
+    <article id="history-panel" class="panel" hidden>
+      <div class="card-head">
+        <h2>Historical data</h2>
+        <div class="update-controls">
+          <select aria-label="Recorded pair" id="history-pair"></select>
+          <select aria-label="History window" id="history-days"><option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option></select>
+          <button id="history-refresh" class="secondary">Refresh locally</button>
+          <button id="history-export" class="secondary" disabled>Export JSON ↓</button>
+        </div>
+      </div>
+      <p id="history-info" role="status"></p>
+      <div id="history-body"></div>
+      <p class="form-note">The independent recorder saves public observations every five minutes while running. Windows show actual coverage. A missing trade record does not establish zero volume. Depth and concentration cover observed pools only.</p>
+    </article>
+    <div id="lab-workspace" class="planner-workspace">
+      <aside class="panel planner-input">
+        <h2 id="lab-config">Test assumptions</h2>
+        <div class="planner-form">
+          <label for="lab-objective">Objective</label>
+          <select id="lab-objective"><option value="capital">Save capital · 4 scenarios</option><option value="robust">Withstand volatility · 6 scenarios</option></select>
+          <label for="lab-budget" id="lab-budget-label">Budget per pair · USDC value</label>
+          <input id="lab-budget" type="text" inputmode="decimal" value="100000">
+          <label for="lab-trade">Trade per pair · USDC value</label>
+          <input id="lab-trade" type="text" inputmode="decimal" value="1000">
+          <label for="lab-target">Maximum shortfall · bps</label>
+          <input id="lab-target" type="text" inputmode="decimal" value="100">
+          <label class="check"><input type="checkbox" id="lab-aqua"> Include Aquarius constant-product pools using an assumed fee model</label>
+          <div id="lab-manual">
+            <label for="lab-native">Manual benchmark · native share %</label>
+            <input id="lab-native" type="number" min="0" max="100" value="80">
+            <p class="form-note">The remainder is split among eligible Aquarius pools or held idle. The equal benchmark splits across all eligible pools.</p>
+          </div>
+          <div id="intel-input" hidden>
+            <label for="intel-source">Review sample</label>
+            <select id="intel-source"><option value="bundle">Four archived cohorts</option><option value="history">Recorded history · SQLite</option></select>
+            <label for="intel-days">Recorded window</label>
+            <select id="intel-days"><option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option></select>
+            <label for="intel-native">Current native share per pair %</label>
+            <input type="number" id="intel-native" value="80" min="0" max="100">
+            <p class="form-note">Any remainder goes to eligible Aquarius pools. If none qualify, the full pair amount goes to native.</p>
+            <label for="intel-fixed">Fixed cost · USDC</label><input type="text" id="intel-fixed" value="12">
+            <label for="intel-rate">Cost per amount moved · bps</label><input type="text" id="intel-rate" value="20">
+            <label for="intel-trades">Modeled trades per pair</label><input type="number" id="intel-trades" min="1" value="10">
+            <label class="check"><input type="checkbox" id="intel-monitor"> Recompute from local history every 5 min while visible</label>
+            <div id="intel-public" hidden>
+              <label for="intel-address">Optional Stellar public address</label>
+              <input type="text" id="intel-address" maxlength="56" autocomplete="off" placeholder="G… public address only">
+              <p class="form-note">Explicit lookup sends this address to Horizon. Only matched native LP shares replace manual weights and budget. Other holdings and Soroban positions are outside this review. No address is stored in the recorder.</p>
+              <button class="secondary" id="intel-wallet">Read public LP shares</button>
+            </div>
+          </div>
+          <div id="lab-constraints" hidden>
+            <div id="lab-reserves"><label for="lab-source">Reserve observations</label>
+            <select id="lab-source"><option value="bundle">Latest bundled sample</option><option value="cache">Newer local Health data</option></select>
+            <p class="form-note">Run a full scan in <a href="#health">Health</a> before choosing newer data.</p></div>
+            <label for="lab-pair-cap">Pair cap % · multiples of 5</label>
+            <input id="lab-pair-cap" type="number" step="5" min="5" max="100" value="30">
+            <label for="lab-pool-cap">Pool cap % · multiples of 5</label>
+            <input id="lab-pool-cap" type="number" step="5" min="5" max="100" value="20">
+            <label for="lab-drift">Review drift · percentage points</label>
+            <input id="lab-drift" type="number" min="1" max="100" value="5">
+            <details open><summary>Markets and current weights</summary><div id="lab-weights"></div></details>
+            <p id="lab-total" class="form-note"></p>
+          </div>
+          <button id="lab-run" class="primary">Run backtest</button>
+          <p id="lab-status" role="status" class="form-note"></p>
+        </div>
+      </aside>
+      <div class="panel planner-output lab-output">
+        <div class="card-head"><h2 id="lab-output-title">Strategy comparison</h2><button id="lab-export" disabled class="secondary">Export JSON ↓</button></div>
+        <p id="lab-guide"></p>
+        <div id="lab-result" hidden>
+          <div class="planner-kpis" id="lab-kpis"></div>
+          <div id="lab-chart"></div>
+          <div id="lab-summary"></div>
+          <div id="lab-detail"></div>
+          <details><summary>Method and evidence · Freshness v2</summary><div id="lab-evidence"></div></details>
+        </div>
+        <p class="form-note">Circle-USDC equivalents use native reserve ratios for each issuer. Balances, asset conversion and transaction costs are unverified. This simulation never signs or submits. Export includes your scenario inputs.</p>
+      </div>
+    </div>
+  </section>
+  <section id="health-view" hidden aria-labelledby="health-title">
+    <div class="headline">
+      <div><small>STELLAR MAINNET · READ ONLY</small><h1 id="health-title">Liquidity health</h1></div>
+      <div class="actions">
+        <button class="secondary" id="health-saved">Saved scans</button>
+        <button class="secondary" id="health-export" disabled>Export JSON ↓</button>
+        <button class="primary" id="health-live" disabled>Scan Mainnet</button>
+      </div>
+    </div>
+    <p id="health-status" role="status">Open Health to compare saved reserves.</p>
+    <div class="update-controls">
+      <label for="health-interval">Check all nine pairs</label>
+      <select id="health-interval"><option value="120">Every 2 minutes</option><option value="300">Every 5 minutes</option><option value="900">Every 15 minutes</option></select>
+      <button id="health-toggle" class="secondary" aria-pressed="false" disabled>Start monitoring</button>
+      <span id="health-schedule" role="status">Paused</span>
+    </div>
+    <div class="health-stats" id="health-stats"></div>
+    <div class="health-layout">
+      <article class="panel health-table">
+        <div class="card-head"><h2>Reserve signals</h2><button class="secondary" id="health-filter" aria-pressed="false">Needs attention</button></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Pair</th><th>Status</th><th>Score / 100</th><th>Depth Δ</th><th>Top venue</th></tr></thead>
+          <tbody id="health-rows"></tbody>
+        </table></div>
+        <p id="health-empty" hidden>No pairs match this filter.</p>
+        <p>Depth tracks changes in both reserves. A decline can reflect swaps or liquidity changes. It does not prove a withdrawal.</p>
+      </article>
+      <article class="panel health-detail">
+        <small>PAIR INSPECTION</small>
+        <h2 id="health-focus">Choose a pair</h2>
+        <div id="health-reasons"></div>
+        <div id="health-pools"></div>
+        <details><summary>Identities and source clocks</summary><div id="health-evidence"></div></details>
+        <p>Planner loads the pair’s saved market feed. Check its capture times before evaluating.</p>
+        <button id="health-open" class="secondary" disabled>Open pair in Planner ↗</button>
+      </article>
+    </div>
+    <article class="panel health-tracked">
+      <h2>Tracked capital plans</h2>
+      <p>Evaluate a plan and select Track in Health. Each scan retests those budget weights using your original balances, reference price and limits. One plan per pair, in this tab until reload.</p>
+      <div id="health-plans"></div>
+    </article>
+    <details class="panel health-rules">
+      <summary>How scores and alerts work</summary>
+      <p>Depth is the sum of the geometric means of the two reserves in each observed pool. Compare changes within a pair only. The score starts at 100. Each percentage point of depth lost deducts 3 points, up to 60. Each point of top venue share above 50% deducts 0.8, up to 40.</p>
+      <p>Watch starts at 5% depth loss in a pool or pair, or 75% in one venue. Alert starts at 10% depth loss, 10% loss of either reserve in a pool, an empty reserve, or 90% in one venue. Scores and alerts are descriptive heuristics. A high score can coexist with a single-pool warning.</p>
+      <p>Missing sources, incomparable ledgers and changed coverage withhold the score. Coverage includes selected native pools, the first Aquarius catalog page and three Soroswap mappings. Clocks are independent. Oracle publication time is unknown. Freshness v2 applies.</p>
+    </details>
+  </section>
+  <section id="market-view">
+    <div class="headline">
+      <div class="title"><span id="pair"></span><div><h1 id="market-title">XLM / USDC</h1><label class="sr" for="pair-select">Market pair</label><select id="pair-select" aria-label="Market pair"><option value="xlm-usdc">XLM / Circle USDC</option></select></div></div>
+      <div class="actions"><a class="timestamp" href="#evidence"><svg><use href="#i-clock"/></svg><span id="stamp">Loading snapshot…</span></a>
+      <button id="load-market" class="primary" disabled><svg><use href="#i-refresh"/></svg><span id="refresh-text">Refresh data</span></button></div>
+    </div>
+    <div class="update-controls"><label for="auto-interval">Auto refresh</label><select id="auto-interval"><option value="60">Every 60 seconds</option><option value="120">Every 2 minutes</option><option value="300">Every 5 minutes</option></select><button id="auto-toggle" class="secondary" aria-pressed="false">Start auto refresh</button><span id="auto-status" role="status">Paused</span></div>
+    <div id="source-clocks" class="source-clocks"></div>
+    <p id="pair-identities" class="pair-identities"></p>
+    <div class="workspace">
+      <article class="panel chart" id="chart-panel">
+        <div class="card-head"><h2>Price chart <button id="chart-info" class="info" aria-label="How price is calculated"><svg><use href="#i-info"/></svg></button></h2>
+          <div class="actions"><div class="segments" id="ranges" aria-label="Price period">
+            <button id="range-1">1H</button><button id="range-6">6H</button><button id="range-12">12H</button><button id="range-24" aria-pressed="true">24H</button><button id="range-168">7D</button>
+          </div><button class="icon" id="expand" title="Expand chart" aria-label="Expand chart" aria-pressed="false"><svg><use id="expand-symbol" href="#i-expand"/></svg></button></div>
+        </div>
+        <div class="quote"><strong id="price">—</strong> <span id="quote-unit">USDC</span><b id="change" hidden></b></div>
+        <div class="plot" id="plot"><canvas tabindex="0" role="img" aria-label="Interval average price in USDC and XLM volume. Use arrow keys to explore." id="canvas"></canvas>
+          <div class="empty" id="plot-empty">Loading chart…</div><output id="tooltip" hidden></output>
+        </div>
+        <div class="metrics">
+          <div><small id="high-label">24h high</small><strong id="high">—</strong></div>
+          <div><small id="low-label">24h low</small><strong id="low">—</strong></div>
+          <div><small id="volume-unit">Volume (XLM)</small><strong id="volume">—</strong></div>
+          <div><small>Trades</small><strong id="trades">—</strong></div>
+        </div>
+        <p id="chart-coverage" class="chart-coverage"></p>
+        <div id="history-error" class="error" role="alert"></div>
+      </article>
+      <article class="panel book">
+        <div class="card-head"><h2>Order book <button id="book-info" class="info" aria-label="About order book amounts"><svg><use href="#i-info"/></svg></button></h2>
+          <div class="segments modes"><button aria-label="Bids and asks" title="Bids and asks" id="mode-both" aria-pressed="true"><i></i></button><button aria-label="Bids only" title="Bids only" id="mode-bids"><i></i></button><button aria-label="Asks only" title="Asks only" id="mode-asks"><i></i></button></div>
+        </div>
+        <div class="columns headings"><span id="book-price-unit">Price (USDC)</span><span>Amount <em>(raw)</em></span><span>Total <em>(raw)</em></span></div>
+        <div id="book-rows"></div>
+        <div id="book-empty" class="empty">Loading order book…</div>
+        <div id="market-error" class="error" role="alert"></div>
+        <div class="spread"><span>Spread <b id="spread">—</b> bps</span><span>Mid <b id="mid">—</b></span></div>
+      </article>
+    </div>
+  </section>
+  <section id="comparison-view" class="panel comparison">
+    <div class="card-head"><h2 id="comparison-title">Compare XLM / USDC pools</h2><span id="comparison-count" class="count"></span></div>
+    <p id="comparison-note">Reserves and reported fees from bounded observations. Sources have separate clocks.</p>
+    <div class="table-wrap"><table><thead><tr><th>Venue / pool</th><th>Type</th><th>Reported fee</th><th id="compare-base">XLM reserve</th><th id="compare-quote">USDC reserve</th><th>Captured / age</th><th>Read ledger / consistency</th></tr></thead><tbody id="comparison-rows"></tbody></table></div>
+    <p id="comparison-empty" hidden>No matching reserves in the sources read. Refresh data to inspect this pair.</p>
+  </section>
+  <section id="planner-view" hidden>
+    <div class="headline"><div><small>LIQUIDITY DESIGN</small><h1>Plan capital. Test the outcome.</h1></div><button id="planner-read" class="secondary" disabled><svg><use href="#i-refresh"/></svg>Read selected pair</button></div>
+    <p>Set a liquidity goal, compare capital allocations and test adverse scenarios. Calculations run locally without an LLM.</p>
+    <p id="planner-sources" class="pair-identities">Sources loading…</p>
+    <article class="panel" id="demo-panel" hidden>
+      <h2>Try a reproducible example</h2>
+      <p>1. Load an example → 2. Inspect holdings and allocation → 3. Review stress tests and download the report.</p>
+      <div class="update-controls" id="demo-cases"></div>
+      <p id="demo-description" role="status">Saved Mainnet captures, example balances and scenario prices. No wallet or transaction.</p>
+    </article>
+    <div class="planner-workspace">
+      <article class="panel planner-input">
+        <h2>Your scenario</h2>
+        <form id="planner-form" class="planner-form">
+          <fieldset id="objective-selector" class="inventory-input" hidden>
+            <legend>Optimization goal</legend>
+            <label for="planner-objective">Choose a priority</label>
+            <select id="planner-objective" aria-describedby="objective-help">
+              <option value="capital">Save capital</option>
+              <option value="robust">Withstand volatility</option>
+            </select>
+            <small id="objective-help"></small>
+          </fieldset>
+          <label for="planner-pair-select">Asset pair</label><select id="planner-pair-select" disabled><option value="xlm-usdc">XLM / USDC</option></select>
+          <label for="planner-budget" id="planner-budget-label">Added capital · USDC equivalent</label><input id="planner-budget" type="text" inputmode="decimal" value="100000" required maxlength="30" pattern="[0-9]+(\.[0-9]+)?">
+          <label for="planner-reference" id="planner-reference-label">Scenario reference · USDC per XLM</label><input id="planner-reference" type="text" inputmode="decimal" value="" placeholder="Enter price" required maxlength="30" pattern="[0-9]+(\.[0-9]+)?">
+          <button type="button" class="secondary" id="planner-use-reference" disabled>Use observed book midpoint</button><small id="planner-reference-hint">Reference is a scenario assumption.</small>
+          <label for="planner-trade" id="planner-trade-label">Trade size · USDC equivalent, each direction</label><input id="planner-trade" type="text" inputmode="decimal" value="5000" required maxlength="30" pattern="[0-9]+(\.[0-9]+)?">
+          <label for="planner-limit">Maximum modeled shortfall · basis points</label><input id="planner-limit" type="text" inputmode="decimal" value="100" required maxlength="20" pattern="[0-9]+(\.[0-9]+)?">
+          <label class="check"><input id="planner-aqua" type="checkbox">Include Aquarius using an assumed constant-product model</label>
+          <fieldset class="inventory-input"><legend>Available assets · manual inputs</legend>
+            <small id="planner-inventory-identity"></small>
+            <label for="planner-base-balance" id="planner-base-balance-label">XLM balance</label><input id="planner-base-balance" type="text" inputmode="decimal" value="0" required maxlength="30" pattern="[0-9]+(\.[0-9]+)?">
+            <label for="planner-base-keep" id="planner-base-keep-label">XLM to retain</label><input id="planner-base-keep" type="text" inputmode="decimal" value="0" required maxlength="30" pattern="[0-9]+(\.[0-9]+)?">
+            <label for="planner-quote-balance" id="planner-quote-balance-label">USDC balance</label><input id="planner-quote-balance" type="text" inputmode="decimal" value="0" required maxlength="30" pattern="[0-9]+(\.[0-9]+)?">
+            <label for="planner-quote-keep" id="planner-quote-keep-label">USDC to retain</label><input id="planner-quote-keep" type="text" inputmode="decimal" value="0" required maxlength="30" pattern="[0-9]+(\.[0-9]+)?">
+          </fieldset>
+          <fieldset class="inventory-input"><legend>Added capital caps · per pool</legend><small>Cap in quote units. Blank uses the total budget. Zero prevents adding capital to that pool.</small><div id="planner-pool-caps"></div></fieldset>
+          <p class="form-note">Each asset is checked separately after retained balances. No conversion of missing tokens is assumed. Manual values are not verified wallet balances. Acquisition costs and network fees are excluded.</p>
+          <button id="planner-run" class="primary" type="submit" disabled>Evaluate allocations</button>
+        </form>
+        <div id="planner-error" class="error" role="alert"></div>
+      </article>
+      <article class="panel planner-output">
+        <div class="card-head"><h2>Plan assessment</h2><button id="planner-download" class="secondary" disabled>Download report ↓</button></div>
+        <p id="planner-status" role="status">Choose a pair and evaluate your scenario.</p>
+        <div id="planner-result" hidden>
+          <div class="planner-kpis">
+            <div><small>Current worst shortfall</small><strong id="planner-before">—</strong></div>
+            <div><small>After modeled allocation</small><strong id="planner-after">—</strong></div>
+            <div><small>Capital used · quote value</small><strong id="planner-used">—</strong></div>
+            <div><small>Capital unallocated · quote value</small><strong id="planner-left">—</strong></div>
+          </div>
+          <p id="planner-explanation"></p>
+          <div id="track-panel" hidden><button class="secondary" id="track-plan">Track in Health</button>
+            <a href="#health">View tracked plans ↗</a><p id="track-status" role="status"></p></div>
+          <section id="efficiency" class="efficiency" hidden aria-labelledby="eff-title">
+            <div class="eff-heading">
+              <div><small>CAPITAL EFFICIENCY</small><h3 id="eff-title">How much capital helps?</h3></div>
+              <button type="button" id="eff-reset" class="secondary">Reset preview</button>
+            </div>
+            <p id="eff-scope"></p>
+            <div class="eff-legend"><span>4 standard cases</span><span>6 stress cases</span><span>Preview limit</span></div>
+            <div class="eff-plot">
+              <div class="eff-axis"><span id="eff-top"></span><span id="eff-bottom"></span></div>
+              <svg id="eff-chart" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Worst shortfall by available budget. Use the budget slider to explore." aria-describedby="eff-scope"></svg>
+            </div>
+            <div class="eff-scale"><span>0%</span><span id="eff-end"></span></div>
+            <div class="eff-controls">
+              <div><label for="eff-budget">Budget ceiling</label><output id="eff-amount" for="eff-budget"></output>
+                <input id="eff-budget" type="range" min="0" max="100" step="1" value="0"></div>
+              <div><label for="eff-risk">Shortfall limit · bps</label>
+                <input id="eff-limit" aria-label="Exact preview limit in basis points" type="number" min="0" max="5000" step="0.0000001">
+                <input id="eff-risk" type="range" min="0" max="5000" step="0.0000001"></div>
+            </div>
+            <div class="eff-stats" role="status">
+              <div><small>4 cases · best</small><strong id="eff-four"></strong><small id="eff-four-cost"></small></div>
+              <div><small>6 cases · best</small><strong id="eff-six"></strong><small id="eff-six-cost"></small></div>
+            </div>
+            <p id="eff-target"></p>
+            <div class="eff-jumps">
+              <button type="button" id="eff-first" class="secondary">First passing budget</button>
+              <button type="button" id="eff-knee" class="secondary">Diminishing gains</button>
+              <button type="button" id="eff-next" class="secondary">Next step</button>
+              <button type="button" id="eff-pin" class="secondary">Compare from here</button>
+            </div>
+            <div class="eff-details">
+              <strong id="eff-marginal"></strong>
+              <p id="eff-gain"></p>
+              <p id="eff-compare"></p>
+              <label for="eff-floor">Marginal gain threshold</label>
+              <output id="eff-floor-value" for="eff-floor"></output>
+              <input type="range" id="eff-floor" min="1" max="100" value="95" step="1">
+              <p id="eff-turn"></p>
+            </div>
+            <p id="eff-mix"></p>
+            <div class="eff-footer"><p>Preview only. The assessment and JSON keep the evaluated inputs.</p>
+              <button type="button" id="eff-apply" class="secondary">Recalculate with this limit</button>
+            </div>
+          </section>
+          <section id="objective-panel" hidden>
+            <h3>Compare both strategies</h3>
+            <p>Same funds and pools. Compare each plan against both stress sets. Lower shortfall is better.</p>
+            <div class="table-wrap"><table><thead><tr><th>Priority</th><th>Capital used</th><th>4 standard cases</th><th>All 6 cases</th></tr></thead><tbody id="objective-rows"></tbody></table></div>
+            <p id="objective-delta"></p>
+            <p>Two additional cases combine a 25% withdrawal of existing liquidity with a 20% price fall or rise.</p>
+          </section>
+          <section id="risk-section" hidden>
+            <div class="risk-card">
+              <h3>Risk at the target</h3>
+              <p id="risk-verdict"></p>
+              <dl id="risk-values"></dl>
+              <p id="risk-outages"></p>
+            </div>
+            <h3 id="legacy-curve-title">Capital efficiency</h3>
+            <p id="grid-comparison"></p>
+            <div id="capital-curve" aria-label="Best funded worst shortfall by budget"></div>
+            <p id="curve-caption"></p>
+            <h3 id="planner-history-title">Historical check</h3>
+            <p id="history-summary"></p>
+            <div id="history-detail" hidden>
+              <div class="table-wrap"><table><thead><tr><th>Later read · UTC</th><th>Before · bps</th><th>After · bps</th><th>Target</th><th>Sources</th></tr></thead><tbody id="history-replay"></tbody></table></div>
+              <p id="price-risk"></p>
+            </div>
+          </section>
+          <h3>Funding assessment</h3><dl id="planner-funding"></dl>
+          <details><summary>Budget-only comparison · ignores holdings and pool caps</summary><p id="planner-comparison"></p><dl id="planner-gaps"></dl></details>
+          <h3>Capital allocation</h3><div class="table-wrap"><table><thead><tr><th>Pool / model</th><th>Capital value</th><th>Add base asset</th><th>Add quote asset</th></tr></thead><tbody id="planner-allocations"></tbody></table></div>
+          <h3>Stress tests</h3><p id="stress-description">Current, external withdrawal and price shocks are required. Larger trades and an unavailable pool are additional diagnostics.</p>
+          <div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Before · bps</th><th>After · bps</th><th>Result</th></tr></thead><tbody id="planner-stress"></tbody></table></div>
+          <details><summary>Exact grid allocations and unfunded levels</summary><div class="table-wrap"><table><thead><tr><th>Budget allocated</th><th>Best tested shortfall · bps</th><th>Capital used</th></tr></thead><tbody id="planner-frontier"></tbody></table></div></details>
+          <details><summary>Evidence, assumptions and excluded pools</summary><div id="planner-evidence"></div></details>
+        </div>
+      </article>
+    </div>
+    <article class="panel planner-watch">
+      <h2>Monitor this goal</h2><p>Use the current scenario to check observed liquidity on a schedule. Alerts appear here while this tab is visible on Planner. Monitoring starts paused and stops on a read error or an input change.</p>
+      <div class="update-controls"><label for="planner-watch-interval">Check every</label><select id="planner-watch-interval"><option value="60">60 seconds</option><option value="120" selected>2 minutes</option><option value="300">5 minutes</option></select><button id="planner-watch-toggle" class="secondary" disabled aria-pressed="false">Start monitoring</button></div>
+      <p id="planner-watch-status" role="status">Evaluate a scenario to enable monitoring.</p>
+    </article>
+  </section>
+  <section id="pool-view">
+    <div class="headline" id="pool-heading" hidden><h1>Liquidity pools</h1>
+      <div class="actions"><label class="sr" for="pool-pair-select">Pool pair</label><select id="pool-pair-select" disabled></select><button class="secondary" id="load-pools" disabled><svg><use href="#i-refresh"/></svg>Refresh native</button><button class="primary" id="load-soroban" disabled><svg><use href="#i-refresh"/></svg>Refresh Soroban</button></div>
+    </div>
+    <p id="pool-stamp" hidden></p>
+    <article class="panel liquidity">
+      <div class="card-head">
+        <h2><span id="pool-title">Liquidity pools</span> <span class="count" id="count"></span></h2>
+        <div class="pool-tools">
+          <button type="button" id="pool-scope" class="secondary" aria-pressed="true" hidden>Selected pair</button>
+          <div class="segments filters" aria-label="Venue filter"><button id="filter-all" aria-pressed="true">All</button><button id="filter-native">Native</button><button id="filter-aquarius">Aquarius</button><button id="filter-soroswap">Soroswap</button></div>
+          <label class="search"><svg><use href="#i-search"/></svg><input id="pool-query" type="search" aria-label="Search pools by asset, issuer or pool ID" placeholder="Search pools" maxlength="100" autocomplete="off"></label>
+        </div>
+      </div>
+      <div id="pools-error" class="error" role="alert"></div><div id="soroban-error" class="error" role="alert"></div>
+      <div class="grid labels"><span>Pool pair</span><span>Venue</span><span>Type</span><span>Fee</span><span>Reserve A</span><span>Reserve B</span><span></span></div>
+      <div id="pool-list"></div>
+      <p class="empty" id="pool-empty">Loading reserves…</p>
+      <div class="pool-foot"><span id="coverage" role="status"></span><a href="#evidence">View evidence ↗</a></div>
+    </article>
+    <div id="pool-details" class="panel" hidden><h2>Coverage</h2><p>Native pools cover up to 20 matches for the selected pair. Aquarius covers the first 10 catalog entries. Soroswap checks three pairs across XLM, AQUA and Circle USDC. An unavailable entry does not imply zero reserves.</p><div id="pool-rows"></div><div id="soroban-rows"></div></div>
+  </section>
+  <section id="account-view" hidden>
+    <div class="headline"><h1>Public accounts</h1></div>
+    <article class="panel inspect"><h2>Look up a Stellar account</h2><p>Check balances, liabilities and open offers on Mainnet. Use a public address only.</p>
+      <form id="account-form"><input id="account-address" placeholder="G…   Stellar public address" aria-label="Stellar Mainnet public G-address" maxlength="56" pattern="G[A-Z2-7]{55}" autocomplete="off" spellcheck="false" required><button id="load-account" class="primary" type="submit" disabled><svg><use href="#i-search"/></svg>Look up</button></form>
+      <p id="account-status" role="status">No wallet connection needed. Never enter a secret key.</p>
+      <div id="account-error" class="error" role="alert"></div>
+      <div id="account-result" hidden><dl id="account-summary"></dl><h3>Balances and liabilities</h3><div class="table-wrap"><table><thead><tr><th>Asset / issuer</th><th>Balance</th><th>Selling liabilities</th><th>Buying liabilities</th></tr></thead><tbody id="balance-rows"></tbody></table></div><h3>Open offers</h3><div class="table-wrap"><table><thead><tr><th>Offer</th><th>Selling / issuer</th><th>Buying / issuer</th><th>Amount</th><th>Price · buying/selling</th></tr></thead><tbody id="offer-rows"></tbody></table></div><a href="#evidence">View account evidence ↗</a></div>
+    </article>
+  </section>
+  <section id="evidence-view" hidden>
+    <div class="headline"><h1>Evidence</h1></div>
+    <p>Each snapshot has its own clock. Reads can span ledgers. Source and oracle publication times are unknown.</p>
+    <div id="export-error" role="alert" class="error"></div>
+    <article class="panel record">
+      <div class="card-head"><h2>Price chart</h2><button class="secondary" id="download-history" disabled>Download JSON ↓</button></div>
+      <p id="history-status" role="status"></p><div id="history-evidence" hidden></div>
+    </article>
+    <article class="panel record">
+      <div class="card-head"><h2>Order book</h2><button class="secondary" id="download-market" disabled>Download JSON ↓</button></div>
+      <p id="market-status" role="status"></p><div id="market-evidence" hidden></div>
+    </article>
+    <article class="panel record">
+      <div class="card-head"><h2>Native pools</h2><button class="secondary" id="download-pools" disabled>Download JSON ↓</button></div>
+      <p id="pools-status" role="status"></p><div id="pools-evidence" hidden></div>
+    </article>
+    <article class="panel record">
+      <div class="card-head"><h2>Aquarius &amp; Soroswap</h2><button class="secondary" id="download-soroban" disabled>Download JSON ↓</button></div>
+      <p id="soroban-status" role="status"></p><div id="soroban-evidence" hidden></div>
+    </article>
+    <article class="panel record">
+      <div class="card-head"><h2>Public account</h2><button class="secondary" id="download-account" disabled>Download JSON ↓</button></div>
+      <p id="account-hint">Look up a public address in <a href="#account">Accounts</a> to inspect its evidence.</p>
+      <div id="account-evidence" hidden></div>
+    </article>
+  </section>
+  <footer><span><svg><use href="#i-shield"/></svg>Read only · No wallet required</span><span>DepthAtlas <em>/</em> Stellar Mainnet</span></footer>
+  <div id="app-status" class="sr" role="status">Checking MAINNET read-only service…</div>
+  <div class="sr">Best bid <span id="best-bid">—</span> Best ask <span id="best-ask">—</span></div>
+</main>
+<dialog id="guide" aria-labelledby="guide-title">
+  <div class="card-head"><h2 id="guide-title">About DepthAtlas</h2><button id="close-guide" class="icon" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+  <div id="guide-body"></div>
+</dialog>
+</body></html>

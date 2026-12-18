@@ -1,0 +1,41 @@
+{
+  "surface": "browser",
+  "origin": "https://depthatlas.xyz/",
+  "startUTC": "2026-12-18T06:33:00.715Z",
+  "lead": 1.417,
+  "length": 86.805,
+  "actions": [
+    [
+      11.42,
+      "[aria-label=\"Inspect AQUA\"]"
+    ],
+    [
+      17.164,
+      "a[href=\"#plan\"]"
+    ],
+    [
+      20.381,
+      "#budget"
+    ],
+    [
+      28.786,
+      "#run"
+    ],
+    [
+      47.881,
+      "#rows button:nth-of-type(3)"
+    ],
+    [
+      59.024,
+      "#test"
+    ],
+    [
+      77.236,
+      "#export"
+    ],
+    [
+      79.833,
+      "#pdf"
+    ]
+  ]
+}

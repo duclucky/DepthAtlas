@@ -1,0 +1,8 @@
+{
+  "dataset": "history",
+  "budget_usdc": "100000",
+  "trade_usdc": "100",
+  "target_bps": "100",
+  "objective": "capital",
+  "include_aquarius": false
+}

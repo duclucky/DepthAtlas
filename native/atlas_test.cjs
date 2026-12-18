@@ -1,0 +1,71 @@
+// Standalone site tests with a new headless browser profile and no external navigation.
+const assert=require('node:assert/strict'),fs=require('node:fs'),puppeteer=require('puppeteer');
+const origin=process.argv.includes('--public')?'https://depthatlas.xyz':'http://127.0.0.1:'+Number(process.argv[2]||18986);
+const dest='native/target';
+(async()=>{
+ const browser=await puppeteer.launch({executablePath:process.env.EDGE_EXE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:'new',args:[...(process.env.ATLAS_TEST_EDGE_IP?['--host-resolver-rules=MAP depthatlas.xyz '+process.env.ATLAS_TEST_EDGE_IP]:[]),'--disable-background-networking','--no-first-run','--disable-sync']});
+ try {
+ const page=await browser.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(String(e)));
+ page.on('console',m=>{if(m.type()==='error')console.warn(m.text())});
+ await page.setRequestInterception(true);
+ let failRecorded=false;
+ page.on('request',r=>failRecorded && r.url()===origin+'/api/scanner' && JSON.parse(r.postData()).dataset==='history'?
+   r.respond({status:503,contentType:'application/json',body:'{}'}):r.url().startsWith(origin+'/')||r.url().startsWith('blob:')?r.continue():r.abort());
+ const client=await page.target().createCDPSession();
+ await client.send('Page.setDownloadBehavior',{behavior:'allow',downloadPath:require('node:path').resolve(dest)});
+ for(const width of [1440,390,320]){
+   await page.setViewport({width,height:width>1000?960:844});
+   await page.goto(origin+(origin.startsWith('https')?'/':'/atlas'),{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===9||document.querySelector('#state').textContent.includes('paused'));
+   const value=await page.$eval('#state',el=>el.textContent);console.log(width,value);
+   assert.equal(await page.$$eval('#map g[role]',a=>a.length),9);
+   await page.screenshot({path:dest+'/atlas-'+width+'.png'});
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.$eval('[aria-label="Inspect AQUA"]',e=>e.dispatchEvent(new MouseEvent('click')));
+   assert.equal((await page.$$('#rows button')).length,4);
+   await page.$eval('#all',e=>e.click());
+   await page.select('#exit','75');
+   assert(await page.$eval('#result',r=>r.hidden));
+   await page.$eval('#run',e=>e.click());
+   await page.waitForSelector('#result:not([hidden])');
+   assert.match(await page.$eval('#reason',e=>e.textContent),/75%/);
+   if(width===1440){
+    const pdf=await page.evaluate(()=>allocationBrief(scan,plan));
+    assert(pdf.startsWith('%PDF-1.4')&&pdf.includes('75%'));
+    fs.writeFileSync(dest+'/atlas-brief.pdf',pdf,'ascii');
+    await page.$eval('#pdf',e=>e.click());
+   }
+ }
+ await page.goto(origin+'/performance',{waitUntil:'domcontentloaded'});
+ await page.waitForSelector('#export:not([hidden])',{timeout:45000});
+ console.log(await page.$eval('#metrics h3',e=>e.innerText));
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.equal(await page.$$eval('#metrics .table',a=>a.length),5);
+ assert(await page.evaluate(()=>report.execution_authorized===false && report.summary.every(x=>!x.windows||x.windows===x.losses+x.ties+x.wins)));
+ if(await page.$eval('#period',e=>!e.hidden)){
+  for(const hours of [72,168]){
+   await page.select('#period',String(hours));
+   await page.waitForFunction(h=>report?.requested_hours===h,{timeout:45000},hours);
+   console.log(await page.$eval('#metrics h3',e=>e.innerText));
+  }
+ }
+ await page.screenshot({path:dest+'/atlas-performance.png',fullPage:true});
+ if(!await page.$eval('#period',e=>e.hidden)){
+   failRecorded=true;
+   await page.goto(origin+'/atlas',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('paused'));
+   assert(await page.$eval('#result',e=>e.hidden));
+   await page.$eval('#fallback',e=>e.click());
+   await page.waitForSelector('#result:not([hidden])');
+   assert.match(await page.$eval('#state',e=>e.innerText),/Archived example/);
+   failRecorded=false;
+   await page.$eval('#refresh',e=>e.click());
+   await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('Mainnet'));
+   assert.equal(await page.$$eval('#rows button',a=>a.length),9);
+   console.log('PASS - simulated 503, explicit archive and recorded recovery');
+ }
+ assert.deepEqual(errors,[]);
+ console.log('PASS · map, issuer filters, plan, PDF, matched benchmarks, desktop and mobile widths');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,0 +1,16 @@
+{
+  "id": "0b8aafefa1a40476e886929db7ad9ea038a5ade60584737c04045c6d018871f4",
+  "type": "constant_product",
+  "fee_bp": 30,
+  "reserves": [
+    {
+      "asset": "AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+      "amount": "70475218.7527927"
+    },
+    {
+      "asset": "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "amount": "13516.0778591"
+    }
+  ],
+  "last_modified_ledger": 66056858
+}

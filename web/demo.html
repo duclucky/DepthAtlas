@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DepthAtlas · 90-second liquidity challenge</title>
+<link rel="stylesheet" href="/mainnet.css"><link rel="stylesheet" href="/tour.css">
+<script defer src="/tour.js"></script></head>
+<body class="tour">
+<header><div class="tour-wrap mast">
+<a class="brand" href="/#decisions" aria-label="DepthAtlas overview"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h12a16 16 0 0 1 0 32H5V4Z"/><path d="M11 10h6a10 10 0 0 1 0 20h-6V10Z"/><path d="M17 16a4 4 0 0 1 0 8Z"/></svg>DepthAtlas</a>
+<span class="tour-net">Stellar Mainnet archive · Read only</span>
+<a class="exit-tour" href="/#decisions">Open workspace ↗</a></div></header>
+<main class="tour-wrap">
+<p role="status" id="tour-loading">Replaying nine Stellar pools in Rust…</p>
+<div id="tour-app" hidden>
+<div class="chapters" id="chapters" role="group" aria-label="Jump to a chapter"></div>
+<div class="tour-stage">
+  <section class="tour-story">
+    <div id="tour-kicker"></div>
+    <h1 id="tour-title" aria-live="polite"></h1>
+    <p id="tour-copy"></p>
+    <div id="tour-choices" role="group"></div>
+    <div id="tour-insight"></div>
+  </section>
+  <section class="tour-canvas" aria-label="Interactive scenario">
+    <div class="tour-cap"><b id="chart-heading"></b><span id="chart-scope"></span></div>
+    <div id="tour-visual"></div>
+    <div id="tour-detail" aria-live="polite"></div>
+  </section>
+</div>
+<div class="tour-player">
+  <button id="tour-play" class="primary">▶ Start 90s demo</button>
+  <span id="tour-time" aria-label="Elapsed time"></span>
+  <input id="tour-seek" type="range" min="0" max="90" step="1" value="0" aria-label="Playback position in seconds">
+  <button id="tour-prev" class="secondary">← Back</button>
+  <button id="tour-next" class="secondary">Next →</button>
+</div>
+<div class="tour-foot"><span id="tour-clock"></span><button id="tour-download">Download evidence ↓</button></div>
+<details id="tour-proof"><summary>How the numbers were verified</summary><div id="tour-method"></div></details>
+</div></main></body></html>

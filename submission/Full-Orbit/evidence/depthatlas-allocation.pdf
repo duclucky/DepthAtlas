@@ -1,0 +1,128 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+6 0 obj
+<< /Length 5740 >>
+stream
+0.06 0.14 0.24 rg 0 712 595 130 re f
+0.6 0.79 1 rg BT /F2 12 Tf 36 801 Td (DepthAtlas    /    STELLAR MAINNET) Tj ET
+1 1 1 rg BT /F2 26 Tf 36 759 Td (Liquidity allocation brief) Tj ET
+1 1 1 rg BT /F1 10 Tf 36 733 Td (RECORDED    /    2026-12-18 06:30 UTC    /    NATIVE POOLS ONLY) Tj ET
+0.08 0.28 0.76 rg BT /F2 10 Tf 36 682 Td (SCENARIO    /    CAPITAL) Tj ET
+0.06 0.14 0.24 rg BT /F1 11 Tf 36 658 Td (Budget 100,000 USDC      Trade 100 USDC      Limit 1.00%      Withdrawal 50%) Tj ET
+0.92 0.95 1 rg 34 558 527 78 re f
+0.26 0.33 0.44 rg BT /F2 9 Tf 46 608 Td (PASSING) Tj ET
+0.08 0.28 0.76 rg BT /F2 14 Tf 46 580 Td (6 / 9) Tj ET
+0.26 0.33 0.44 rg BT /F2 9 Tf 176 608 Td (EQUAL SPLIT) Tj ET
+0.08 0.28 0.76 rg BT /F2 14 Tf 176 580 Td (3 / 9) Tj ET
+0.26 0.33 0.44 rg BT /F2 9 Tf 306 608 Td (ALLOCATED) Tj ET
+0.08 0.28 0.76 rg BT /F2 14 Tf 306 580 Td (72,222.22) Tj ET
+0.26 0.33 0.44 rg BT /F2 9 Tf 436 608 Td (UNUSED) Tj ET
+0.08 0.28 0.76 rg BT /F2 14 Tf 436 580 Td (27,777.78) Tj ET
+0.26 0.33 0.44 rg BT /F2 9 Tf 36 527 Td (MARKET) Tj ET
+0.26 0.33 0.44 rg BT /F2 9 Tf 146 527 Td (BEFORE) Tj ET
+0.26 0.33 0.44 rg BT /F2 9 Tf 224 527 Td (AFTER) Tj ET
+0.26 0.33 0.44 rg BT /F2 9 Tf 297 527 Td (USDC) Tj ET
+0.26 0.33 0.44 rg BT /F2 9 Tf 400 527 Td (OUTCOME) Tj ET
+0.26 0.33 0.44 rg BT /F2 9 Tf 487 527 Td (LEDGER) Tj ET
+0.83 0.87 0.93 rg 36 515 521 0.6 re f
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 497 Td (XLM / USDC) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 146 497 Td (0.32%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 224 497 Td (0.32%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 297 497 Td (0) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 400 497 Td (Within limit) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 487 497 Td (66056813) Tj ET
+0.83 0.87 0.93 rg 36 485 521 0.6 re f
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 467 Td (XLM / AQUA) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 146 467 Td (0.67%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 224 467 Td (0.67%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 297 467 Td (0) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 400 467 Td (Within limit) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 487 467 Td (66056813) Tj ET
+0.83 0.87 0.93 rg 36 455 521 0.6 re f
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 437 Td (AQUA / USDC) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 146 437 Td (1.75%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 224 437 Td (0.98%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 297 437 Td (15,555.56) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 400 437 Td (Restored) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 487 437 Td (66056813) Tj ET
+0.83 0.87 0.93 rg 36 425 521 0.6 re f
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 407 Td (SSLX / USDC) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 146 407 Td (21.74%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 224 407 Td (0.99%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 297 407 Td (27,777.78) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 400 407 Td (Restored) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 487 407 Td (66056813) Tj ET
+0.83 0.87 0.93 rg 36 395 521 0.6 re f
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 377 Td (AQUA / LSP) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 146 377 Td (64.23%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 224 377 Td (64.23%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 297 377 Td (0) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 400 377 Td (Deferred) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 487 377 Td (66056813) Tj ET
+0.83 0.87 0.93 rg 36 365 521 0.6 re f
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 347 Td (USDC / USDC*) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 146 347 Td (98.69%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 224 347 Td (98.69%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 297 347 Td (0) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 400 347 Td (Deferred) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 487 347 Td (66056813) Tj ET
+0.83 0.87 0.93 rg 36 335 521 0.6 re f
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 317 Td (XLM / yXLM) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 146 317 Td (0.39%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 224 317 Td (0.39%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 297 317 Td (0) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 400 317 Td (Within limit) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 487 317 Td (66056813) Tj ET
+0.83 0.87 0.93 rg 36 305 521 0.6 re f
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 287 Td (USDC / USDx) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 146 287 Td (56.76%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 224 287 Td (0.98%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 297 287 Td (28,888.89) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 400 287 Td (Restored) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 487 287 Td (66056813) Tj ET
+0.83 0.87 0.93 rg 36 275 521 0.6 re f
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 257 Td (AQUA / BLND) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 146 257 Td (55.49%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 224 257 Td (55.49%) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 297 257 Td (0) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 400 257 Td (Deferred) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 487 257 Td (66056813) Tj ET
+0.08 0.28 0.76 rg BT /F2 10 Tf 36 208 Td (METHOD AND LIMITS) Tj ET
+0.26 0.33 0.44 rg BT /F1 10 Tf 36 186 Td (We target the lowest-cost recoveries first using 90 budget slices. Passing markets meet the) Tj ET
+0.26 0.33 0.44 rg BT /F1 10 Tf 36 170 Td (cost limit in both directions. Resilience also tests prices at +/-20%. USDC* is a separate issuer.) Tj ET
+0.26 0.33 0.44 rg BT /F1 10 Tf 36 154 Td (The simulation excludes order books, Soroban swaps, fees earned and execution. No funds move.) Tj ET
+0.26 0.33 0.44 rg BT /F1 10 Tf 36 138 Td (A deferred market can pass on its own. Beyond budget means no tested allocation passed.) Tj ET
+0.08 0.28 0.76 rg 36 101 520 1 re f
+0.26 0.33 0.44 rg BT /F1 9 Tf 36 78 Td (SCAN SHA-256    /    6a2f672019bfef938d3722454d21b2dcceed364987eaefc474ecee7321533ad8) Tj ET
+0.06 0.14 0.24 rg BT /F2 10 Tf 36 44 Td (DepthAtlas     /     Public data, read only) Tj ET
+0.06 0.14 0.24 rg BT /F1 10 Tf 530 44 Td (1 / 1) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000000321 00000 n 
+0000000396 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+6187
+%%EOF

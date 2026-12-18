@@ -1,0 +1,119 @@
+[
+  {
+    "pair_id": "sslx-usdc",
+    "checked": "2026-12-18T06:36:35.808Z",
+    "url": "https://horizon.stellar.org/liquidity_pools/d8552731aaa12ea55cf8a87d393ba6eeb75fe11a6d2e38d83befbacc14024bdb",
+    "id": "d8552731aaa12ea55cf8a87d393ba6eeb75fe11a6d2e38d83befbacc14024bdb",
+    "type": "constant_product",
+    "fee_bp": 30,
+    "assets": [
+      "SSLX:GBHFGY3ZNEJWLNO4LBUKLYOCEK4V7ENEBJGPRHHX7JU47GWHBREH37UR",
+      "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+    ],
+    "last_modified_ledger": 66056865
+  },
+  {
+    "pair_id": "aqua-blnd",
+    "checked": "2026-12-18T06:36:36.069Z",
+    "url": "https://horizon.stellar.org/liquidity_pools/8b89fe422fa0c4eed194594704ccf9b9e3fb146df766fca16efedacdde0ea7e0",
+    "id": "8b89fe422fa0c4eed194594704ccf9b9e3fb146df766fca16efedacdde0ea7e0",
+    "type": "constant_product",
+    "fee_bp": 30,
+    "assets": [
+      "AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+      "BLND:GDJEHTBE6ZHUXSWFI642DCGLUOECLHPF3KSXHPXTSTJ7E3JF6MQ5EZYY"
+    ],
+    "last_modified_ledger": 66055735
+  },
+  {
+    "pair_id": "usdc-usdc",
+    "checked": "2026-12-18T06:36:36.331Z",
+    "url": "https://horizon.stellar.org/liquidity_pools/a2b4b94248782951d81ad0161af0de3fd43e5c50d9d8b1cd16ac1db2a83ab54f",
+    "id": "a2b4b94248782951d81ad0161af0de3fd43e5c50d9d8b1cd16ac1db2a83ab54f",
+    "type": "constant_product",
+    "fee_bp": 30,
+    "assets": [
+      "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "USDC:GCBYVQH3RZ4JDVFMNWETE3J6U3AW6NNGTIWNVJHNQIIEGQR4K7PLUSDC"
+    ],
+    "last_modified_ledger": 66040497
+  },
+  {
+    "pair_id": "aqua-lsp",
+    "checked": "2026-12-18T06:36:36.603Z",
+    "url": "https://horizon.stellar.org/liquidity_pools/ed9a8234de0ea1e1b3e065f617ff4948f2c4ccbcfdab9a60c801e458b2609030",
+    "id": "ed9a8234de0ea1e1b3e065f617ff4948f2c4ccbcfdab9a60c801e458b2609030",
+    "type": "constant_product",
+    "fee_bp": 30,
+    "assets": [
+      "AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+      "LSP:GAB7STHVD5BDH3EEYXPI3OM7PCS4V443PYB5FNT6CFGJVPDLMKDM24WK"
+    ],
+    "last_modified_ledger": 66056739
+  },
+  {
+    "pair_id": "usdc-usdx",
+    "checked": "2026-12-18T06:36:36.871Z",
+    "url": "https://horizon.stellar.org/liquidity_pools/bd1f14d134d08ebed232926ed3f6d01cefd36d32c9bb4aa8fc00d97f4b64fba6",
+    "id": "bd1f14d134d08ebed232926ed3f6d01cefd36d32c9bb4aa8fc00d97f4b64fba6",
+    "type": "constant_product",
+    "fee_bp": 30,
+    "assets": [
+      "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "USDx:GAVH5ZWACAY2PHPUG4FL3LHHJIYIHOFPSIUGM2KHK25CJWXHAV6QKDMN"
+    ],
+    "last_modified_ledger": 66055584
+  },
+  {
+    "pair_id": "aqua-usdc",
+    "checked": "2026-12-18T06:36:37.168Z",
+    "url": "https://horizon.stellar.org/liquidity_pools/0b8aafefa1a40476e886929db7ad9ea038a5ade60584737c04045c6d018871f4",
+    "id": "0b8aafefa1a40476e886929db7ad9ea038a5ade60584737c04045c6d018871f4",
+    "type": "constant_product",
+    "fee_bp": 30,
+    "assets": [
+      "AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+      "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+    ],
+    "last_modified_ledger": 66056879
+  },
+  {
+    "pair_id": "xlm-yxlm",
+    "checked": "2026-12-18T06:36:37.436Z",
+    "url": "https://horizon.stellar.org/liquidity_pools/e2a9f5911d196616998717a24bdaae599b957f46948785d3140e58116459dea0",
+    "id": "e2a9f5911d196616998717a24bdaae599b957f46948785d3140e58116459dea0",
+    "type": "constant_product",
+    "fee_bp": 30,
+    "assets": [
+      "native",
+      "yXLM:GARDNV3Q7YGT4AKSDF25LT32YSCCW4EV22Y2TV3I2PU2MMXJTEDL5T55"
+    ],
+    "last_modified_ledger": 66052781
+  },
+  {
+    "pair_id": "xlm-usdc",
+    "checked": "2026-12-18T06:36:37.705Z",
+    "url": "https://horizon.stellar.org/liquidity_pools/a468d41d8e9b8f3c7209651608b74b7db7ac9952dcae0cdf24871d1d9c7b0088",
+    "id": "a468d41d8e9b8f3c7209651608b74b7db7ac9952dcae0cdf24871d1d9c7b0088",
+    "type": "constant_product",
+    "fee_bp": 30,
+    "assets": [
+      "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "native"
+    ],
+    "last_modified_ledger": 66056880
+  },
+  {
+    "pair_id": "xlm-aqua",
+    "checked": "2026-12-18T06:36:37.972Z",
+    "url": "https://horizon.stellar.org/liquidity_pools/59fa1dc57433dcfbd2db7319d26cb3da1f28f2d8095a3ec36ad4ef9cadb0013e",
+    "id": "59fa1dc57433dcfbd2db7319d26cb3da1f28f2d8095a3ec36ad4ef9cadb0013e",
+    "type": "constant_product",
+    "fee_bp": 30,
+    "assets": [
+      "AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+      "native"
+    ],
+    "last_modified_ledger": 66056589
+  }
+]
