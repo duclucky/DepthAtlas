@@ -6,7 +6,7 @@ pub const DB: &str = "/history/history-v1.sqlite3";
 pub const STEP: i64 = 300000;
 pub const DAY: i64 = 86400000;
 pub const NETWORK: &str = "Public Global Stellar Network ; September 2015";
-const H: &str = "https://horizon.stellar.org/";
+pub(crate) const H: &str = "https://horizon.stellar.org/";
 pub const RPC: &str = "https://mainnet.sorobanrpc.com";
 pub const CATALOG: &str = "https://amm-api.aqua.network/api/external/v2/pools/?page=1";
 pub fn check(ok: bool) -> Res<()> {
@@ -83,9 +83,14 @@ pub(crate) fn fetch(c: &Client, url: &str, p: &V) -> Res<(V, Option<i64>)> {
             p.is_null()
                 && (url == CATALOG
                     || url == H
-                    || ["ledgers/", "liquidity_pools?", "trade_aggregations?"]
-                        .iter()
-                        .any(|k| url.strip_prefix(H).is_some_and(|x| x.starts_with(k)))),
+                    || [
+                        "ledgers/",
+                        "liquidity_pools?",
+                        "trade_aggregations?",
+                        "order_book?",
+                    ]
+                    .iter()
+                    .any(|k| url.strip_prefix(H).is_some_and(|x| x.starts_with(k)))),
         )?;
         c.get(url)
     };
@@ -131,24 +136,31 @@ fn pool_url(i: usize) -> String {
     let [a, b] = names(i).map(|s| s.replace(':', "%3A"));
     format!("{H}liquidity_pools?reserves={a}%2C{b}&limit=20&order=asc")
 }
+fn asset_query(i: usize, side: &str, prefix: &str) -> String {
+    let x = &DATA["pairs"][i][side];
+    if x["issuer"].is_null() {
+        format!("{prefix}_asset_type=native")
+    } else {
+        let code = key(&x["code"]);
+        let issuer = key(&x["issuer"]);
+        let n = if code.len() <= 4 { 4 } else { 12 };
+        format!(
+            "{prefix}_asset_type=credit_alphanum{n}&{prefix}_asset_code={code}&{prefix}_asset_issuer={issuer}"
+        )
+    }
+}
+pub(crate) fn book_url(i: usize) -> String {
+    format!(
+        "{H}order_book?{}&{}&limit=50",
+        asset_query(i, "base", "selling"),
+        asset_query(i, "quote", "buying")
+    )
+}
 fn trade_url(i: usize, slot: i64) -> String {
-    let params = |side: &str, prefix: &str| {
-        let x = &DATA["pairs"][i][side];
-        if x["issuer"].is_null() {
-            format!("{prefix}_asset_type=native")
-        } else {
-            let code = key(&x["code"]);
-            let issuer = key(&x["issuer"]);
-            let n = if code.len() <= 4 { 4 } else { 12 };
-            format!(
-                "{prefix}_asset_type=credit_alphanum{n}&{prefix}_asset_code={code}&{prefix}_asset_issuer={issuer}"
-            )
-        }
-    };
     format!(
         "{H}trade_aggregations?{}&{}&resolution=300000&order=asc&limit=1&start_time={}&end_time={slot}",
-        params("base", "base"),
-        params("quote", "counter"),
+        asset_query(i, "base", "base"),
+        asset_query(i, "quote", "counter"),
         slot - STEP
     )
 }

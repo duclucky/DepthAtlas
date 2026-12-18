@@ -157,3 +157,62 @@ fn reject_mixed_scopes_and_disallowed_inputs() {
     p["observed_ms"] = 123.into();
     assert!(allocation::run(&p, true, false).is_err());
 }
+
+#[test]
+fn incremental_benefits_use_matched_idle_hours() {
+    let r = replay("capital");
+    let s = &r["summary"];
+    assert_eq!(s[6]["method"], "unfunded");
+    assert_eq!(s[6]["passed"], 36);
+    assert_eq!(s[0]["impact"]["extra_passes"], 35);
+    assert_eq!(s[0]["impact"]["volume_hours"], 9);
+    assert_eq!(s[3]["windows"], 9);
+    assert_eq!(
+        s[3]["impact"]["extra_passes"],
+        s[3]["passed"].as_i64().unwrap() - 27
+    );
+    assert!(s[6]["impact"]["capital_per_extra_pass_usdc"].is_null());
+    assert!(s[6]["impact"]["probe_savings_per_1000_usdc"].is_null());
+    assert!(val(&s[0]["impact"]["mean_probe_savings_usdc"]) > d(0));
+    assert_eq!(val(&s[6]["impact"]["mean_probe_savings_usdc"]), d(0));
+    for w in arr(&r["windows"]) {
+        assert_eq!(val(&w["results"]["unfunded"]["spent_usdc"]), d(0))
+    }
+}
+
+#[test]
+fn comparable_strategies_share_budget_issuer_and_common_stress() {
+    for mode in ["capital", "robust", "coverage", "demand"] {
+        let mut p = params(mode);
+        p["asset_id"] = json!(scan::edges()[1].1);
+        if mode == "demand" {
+            p["priority_pair"] = "aqua-lsp".into();
+            p["min_turnover_pct"] = "2".into();
+        }
+        let r = allocation::run(&p, false, false).unwrap();
+        let desk = &r["treasury"];
+        assert_eq!(arr(&desk["strategies"]).len(), 4);
+        assert_eq!(arr(&desk["rows"]).len(), 4);
+        assert_eq!(r["venue_review"]["book_complete"], 0);
+        assert!(
+            arr(&r["venue_review"]["rows"])
+                .iter()
+                .all(|x| x["book"]["status"] == "NO_ARCHIVED_BOOK" && x["review_deposit"] == false)
+        );
+        for x in arr(&desk["strategies"]) {
+            assert!(val(&x["spent_usdc"]) <= d(100000));
+            assert!(x["stressed"].as_i64().unwrap() <= x["nominal"].as_i64().unwrap());
+            if x["objective"] == mode {
+                assert_eq!(x["spent_usdc"], r["plan"]["spent_usdc"]);
+                assert_eq!(
+                    x[if mode == "robust" {
+                        "stressed"
+                    } else {
+                        "nominal"
+                    }],
+                    r["plan"]["covered"]
+                )
+            }
+        }
+    }
+}

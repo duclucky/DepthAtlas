@@ -1,0 +1,370 @@
+//! One read-only Horizon depth collector and a separate, offline comparison.
+//! The collector has no history DB mount. The web reader has no network client.
+use crate::{
+    decimal::*,
+    math::{Args, Market, Pool},
+    recorder::*,
+    *,
+};
+use std::{fs, time::Duration};
+
+fn path(slot: i64) -> String {
+    format!("/books/{}.json", slot / STEP % 3)
+}
+fn capture(slot: i64) -> Res<V> {
+    let c = client()?;
+    let head = || -> Res<i64> {
+        let (root, _) = fetch(&c, H, &V::Null)?;
+        check(root["network_passphrase"] == NETWORK)?;
+        pos(&root["history_latest_ledger"])
+    };
+    let first = head()?;
+    let mut rows = json!({});
+    for (i, k) in KEYS.iter().enumerate() {
+        if feed::now() >= slot + STEP {
+            return Err("LATE");
+        }
+        let url = book_url(i);
+        if let Ok((body, Some(ledger))) = fetch(&c, &url, &V::Null) {
+            let row = json!({"body":body,"url":url,"observed_ms":feed::now(),"ledger":ledger});
+            rows[*k] = json!({"source":row,"sha256":hash(&row)});
+        }
+    }
+    let end = head()?;
+    check(end >= first && feed::now() < slot + STEP)?;
+    Ok(json!({"network":NETWORK,"slot":slot,"first":first,"end":end,"rows":rows}))
+}
+pub fn collect() {
+    let mut last = 0;
+    loop {
+        let now = feed::now();
+        let slot = now / STEP * STEP;
+        if slot > last && (7000..110000).contains(&(now - slot)) {
+            last = slot;
+            match capture(slot) {
+                Ok(data) => {
+                    let p = path(slot);
+                    let tmp = format!("{p}.next");
+                    if fs::write(&tmp, data.to_string())
+                        .and_then(|_| fs::rename(tmp, p))
+                        .is_ok()
+                    {
+                        println!(
+                            "books {slot} captured {}",
+                            data["rows"].as_object().unwrap().len()
+                        );
+                    } else {
+                        eprintln!("books {slot} write unavailable")
+                    }
+                }
+                Err(e) => eprintln!("books {slot} {e}"),
+            }
+        }
+        std::thread::sleep(Duration::from_secs(2))
+    }
+}
+fn read(slot: i64) -> Option<V> {
+    let path = path(slot);
+    if fs::metadata(&path).ok()?.len() > 6_000_000 {
+        return None;
+    }
+    wire::exact(&fs::read(path).ok()?).ok()
+}
+fn asset_match(actual: &V, expected: &V) -> bool {
+    if expected["issuer"].is_null() {
+        return actual["asset_type"] == "native"
+            && actual["asset_code"].is_null()
+            && actual["asset_issuer"].is_null();
+    }
+    let ty = if key(&expected["code"]).len() <= 4 {
+        "credit_alphanum4"
+    } else {
+        "credit_alphanum12"
+    };
+    actual["asset_type"] == ty
+        && actual["asset_code"] == expected["code"]
+        && actual["asset_issuer"] == expected["issuer"]
+}
+fn walk(levels: &V, amount_in: D, buy: bool) -> Res<Option<D>> {
+    let levels = list(levels)?;
+    check(levels.len() <= 50 && amount_in > d(0))?;
+    let (mut remaining, mut output) = (amount_in, d(0));
+    let mut prior = None;
+    for l in levels {
+        let n = pos(&l["price_r"]["n"])?;
+        let den = pos(&l["price_r"]["d"])?;
+        check(n <= i32::MAX as i64 && den <= i32::MAX as i64)?;
+        let price = d(n) / d(den);
+        if let Some(prev) = prior {
+            check(if buy { price > prev } else { price < prev })?
+        }
+        prior = Some(price);
+        // Horizon asks are denominated in base, bids in counter.
+        let offered = amount(&l["amount"], dec("0.0000001"), dec("922337203685.4775807"))?;
+        let (pay, get) = if buy { (d(n), d(den)) } else { (d(den), d(n)) };
+        if remaining > d(0) {
+            let cap = (offered * pay / get).ceil();
+            if remaining >= cap {
+                remaining = remaining - cap;
+                output = output + offered
+            } else {
+                output = output + (remaining * get / pay).down();
+                remaining = d(0)
+            }
+        }
+    }
+    Ok((remaining == d(0) && output > d(0)).then_some(output))
+}
+fn check_book(data: &V, i: usize, source: &V, slot: i64, now: i64) -> Res<&'static str> {
+    let row = &data["rows"][KEYS[i]];
+    let s = &row["source"];
+    check(
+        data["network"] == NETWORK
+            && data["slot"] == slot
+            && s["url"] == book_url(i)
+            && row["sha256"] == hash(s),
+    )?;
+    let at = pos(&s["observed_ms"])?;
+    let l = pos(&s["ledger"])?;
+    check(
+        at <= now
+            && at / STEP == slot / STEP
+            && at.abs_diff(pos(&source["observed_ms"])?) <= 120000,
+    )?;
+    let native = pos(&source["freshness"]["observed_ledgers"][0])?;
+    check(l.abs_diff(native) <= 30 && l >= pos(&data["first"])? && l <= pos(&data["end"])?)?;
+    let b = &s["body"];
+    check(
+        asset_match(&b["base"], &DATA["pairs"][i]["base"])
+            && asset_match(&b["counter"], &DATA["pairs"][i]["quote"]),
+    )?;
+    Ok("OBSERVED")
+}
+fn bps(out: D, expected: D) -> D {
+    (d(1) - out / expected).max(d(0)) * d(10000)
+}
+fn compare_book(data: &V, i: usize, source: &V, slot: i64, m: Market, q: D, a: D) -> Res<V> {
+    check_book(data, i, source, slot, feed::now())?;
+    let row = &data["rows"][KEYS[i]];
+    let s = &row["source"];
+    let b = &s["body"];
+    let buy = walk(&b["asks"], q, true)?;
+    let sell = walk(&b["bids"], a, false)?;
+    let (bid, ask) = (&b["bids"][0], &b["asks"][0]);
+    if !bid.is_null() && !ask.is_null() {
+        let px = |v: &V| d(pos(&v["price_r"]["n"]).unwrap()) / d(pos(&v["price_r"]["d"]).unwrap());
+        check(px(bid) < px(ask))?
+    }
+    Ok(
+        json!({"status":if buy.is_some()&&sell.is_some(){"FULL_DEPTH"}else{"INSUFFICIENT_DEPTH"},
+ "asks":list(&b["asks"])?.len(),"bids":list(&b["bids"])?.len(),
+ "buy_bps":buy.map(|x|bps(x,q/m.price).bps()),"sell_bps":sell.map(|x|bps(x,a*m.price).bps()),
+ "observed_ms":s["observed_ms"],"ledger":s["ledger"],"sha256":row["sha256"],"source":s["url"]}),
+    )
+}
+
+// An indicative range for two fee conventions, never eligible to displace a funded pool.
+// SHA-256 of the published optimized mainnet pair, soroswap/core at 2adfed2e.
+const SORO_PAIR: &str = "18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e";
+fn soro_output(input: D, x: D, y: D) -> Option<D> {
+    // Pair and library both round the input fee up to the next stroop.
+    let net = input - (input * d(3) / d(1000)).ceil();
+    let limit = dec("1701411834604692317316873.0371588");
+    if net <= d(0) || x <= d(0) || y <= d(0) || x * y > limit || (x + net) * y > limit {
+        return None;
+    }
+    let out = (net * y / (x + net)).down();
+    (out > d(0) && out < y).then_some(out)
+}
+fn indicative(x: &V, m: Market, q: D, a: D) -> V {
+    let mut info = x.clone();
+    let (rx, ry) = (val(&x["x"]), val(&x["y"]));
+    let reason = if q <= d(0) || a <= d(0) {
+        "BELOW_UNIT"
+    } else if rx <= d(0) || ry <= d(0) {
+        "EMPTY_RESERVES"
+    } else if x["venue"] == "soroswap" && x["wasm_hash"] == SORO_PAIR && x["stable"] == false {
+        if let (Some(buy), Some(sell)) = (soro_output(q, ry, rx), soro_output(a, rx, ry)) {
+            info["eligible"] = true.into();
+            info["fee"] = 30.into();
+            info["buy_bps"] = bps(buy, q / m.price).bps().into();
+            info["sell_bps"] = bps(sell, a * m.price).bps().into();
+            info["reason"] = "PINNED_MAINNET_PAIR".into();
+            return info;
+        }
+        "OUTSIDE_QUOTE_BOUNDS"
+    } else if x["venue"] == "soroswap" || x["fee"].is_null() {
+        "FEE_UNVERIFIED"
+    } else if x["stable"] != false {
+        "STABLE_CURVE_UNVERIFIED"
+    } else {
+        let fee = val(&x["fee"]);
+        let pool = Pool {
+            x: rx,
+            y: ry,
+            fee,
+            aqua: true,
+        };
+        let costs = |input: bool| {
+            let swap = |v: D, buy: bool| {
+                if input {
+                    let net = v - (v * fee / d(10000)).ceil();
+                    Pool {
+                        fee: d(0),
+                        aqua: false,
+                        ..pool
+                    }
+                    .swap(net, buy)
+                } else {
+                    pool.swap(v, buy)
+                }
+            };
+            json!({"buy_bps":bps(swap(q,true),q/m.price).bps(),"sell_bps":bps(swap(a,false),a*m.price).bps()})
+        };
+        info["fee_on_input"] = costs(true);
+        info["fee_on_output"] = costs(false);
+        "FEE_SIDE_UNVERIFIED"
+    };
+    info["reason"] = reason.into();
+    info["eligible"] = false.into();
+    info
+}
+pub fn compare(frame: &V, plan: &V, args: Args, exit: i64, hosted: bool) -> V {
+    let proof = &frame["proof"];
+    let slot = proof["started_ms"].as_i64().unwrap() / STEP * STEP;
+    let data = if hosted {
+        read(slot).unwrap_or_default()
+    } else {
+        V::Null
+    };
+    let mut rows = vec![];
+    let mut overlap = d(0);
+    let mut complete = 0;
+    for row in arr(&plan["rows"]) {
+        let k = key(&row["pair_id"]);
+        let i = KEYS.iter().position(|&x| x == k).unwrap();
+        let v = &frame["markets"][k];
+        let m = Market::read(v);
+        let q = (args.trade / m.quote).down();
+        let a = (q / m.price).down();
+        let native = m
+            .pool
+            .change(Default::default(), d(100 - exit) / d(100), d(1));
+        let (_, _, _, buy, sell) = math::cost(&[native], m.price, q);
+        let book = if hosted {
+            compare_book(&data, i, &proof["sources"][k], slot, m, q, a)
+                .unwrap_or_else(|_| json!({"status":"UNAVAILABLE"}))
+        } else {
+            json!({"status":"NO_ARCHIVED_BOOK"})
+        };
+        let pools = v["venues"]["pools"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|x| indicative(x, m, q, a))
+            .collect::<Vec<_>>();
+        let select = |x: &V, base: D| {
+            if !x.is_null() && val(x) < base {
+                ("SDEX", val(x))
+            } else {
+                ("NATIVE", base)
+            }
+        };
+        let (mut buy_on, mut best_buy) = select(&book["buy_bps"], buy);
+        let (mut sell_on, mut best_sell) = select(&book["sell_bps"], sell);
+        for pool in pools.iter().filter(|x| x["eligible"] == true) {
+            if val(&pool["buy_bps"]) < best_buy {
+                buy_on = "Soroswap";
+                best_buy = val(&pool["buy_bps"])
+            }
+            if val(&pool["sell_bps"]) < best_sell {
+                sell_on = "Soroswap";
+                best_sell = val(&pool["sell_bps"])
+            }
+        }
+        let pass = best_buy.max(best_sell) <= args.target;
+        let redundant = pass && buy.max(sell) > args.target && val(&row["spent_usdc"]) > d(0);
+        if redundant {
+            overlap = overlap + val(&row["spent_usdc"])
+        }
+        if book["status"] == "FULL_DEPTH" {
+            complete += 1
+        }
+        rows.push(json!({"pair_id":k,"native_buy_bps":buy.bps(),"native_sell_bps":sell.bps(),
+       "book":book,"buy_on":buy_on,"sell_on":sell_on,"best_buy_bps":best_buy.bps(),"best_sell_bps":best_sell.bps(),
+       "met_without_deposit":pass,"review_deposit":redundant,"soroban":pools,"gaps":v["venues"]["gaps"]}));
+    }
+    json!({"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
+    "review_capital_usdc":overlap.fixed(),"historical_replay":false,"execution_authorized":false})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn level(n: i64, den: i64, qty: &str) -> V {
+        json!({"price_r":{"n":n,"d":den},"amount":qty})
+    }
+    #[test]
+    fn level_walk_respects_sides_limits_and_rounding() {
+        let asks = json!([level(2, 1, "1"), level(3, 1, "2")]);
+        assert_eq!(walk(&asks, d(5), true).unwrap(), Some(d(2)));
+        assert_eq!(walk(&asks, d(9), true).unwrap(), None);
+        let bids = json!([level(2, 1, "2"), level(1, 1, "4")]);
+        assert_eq!(walk(&bids, d(3), false).unwrap(), Some(d(4)));
+        assert_eq!(walk(&bids, d(6), false).unwrap(), None);
+        assert!(walk(&bids, d(2), true).is_err());
+        assert!(walk(&json!([level(0, 1, "3")]), d(1), true).is_err());
+        assert_eq!(
+            walk(&json!([level(3, 1, "2")]), d(1), true).unwrap(),
+            Some(dec("0.3333333"))
+        );
+    }
+    #[test]
+    fn stale_tampered_or_misidentified_books_are_excluded() {
+        let slot = 300000;
+        let src = json!({"observed_ms":slot+100,"freshness":{"observed_ledgers":[100]}});
+        let mut s = json!({"url":book_url(0),"observed_ms":slot+101,"ledger":100,"body":{"base":{"asset_type":"native"},"counter":{"asset_type":"credit_alphanum4","asset_code":"USDC","asset_issuer":DATA["pairs"][0]["quote"]["issuer"]}}});
+        let wrap = |s: &V| json!({"network":NETWORK,"slot":slot,"first":99,"end":104,"rows":{(KEYS[0]):{"source":s,"sha256":hash(s)}}});
+        let valid = |v: &V| check_book(v, 0, &src, slot, slot + 200000).is_ok();
+        assert!(valid(&wrap(&s)));
+        for (k, v) in [
+            ("ledger", json!(60)),
+            ("observed_ms", json!(slot + 150000)),
+            ("url", json!("bad")),
+        ] {
+            let mut wrong = s.clone();
+            wrong[k] = v;
+            assert!(!valid(&wrap(&wrong)))
+        }
+        let mut tampered = wrap(&s);
+        tampered["rows"][KEYS[0]]["source"]["ledger"] = 101.into();
+        assert!(!valid(&tampered));
+        s["body"]["counter"]["asset_issuer"] = "other".into();
+        assert!(!valid(&wrap(&s)))
+    }
+    #[test]
+    fn soroswap_rounds_fee_up_and_requires_published_hash() {
+        assert_eq!(
+            soro_output(dec("0.0001001"), d(1), d(1)),
+            Some(dec("0.0000996"))
+        );
+        assert!(soro_output(dec("0.0000001"), d(1), d(1)).is_none());
+        let m = Market::read(&benchmark::RECORDING["frames"][0]["markets"][KEYS[0]]);
+        let mut x = json!({"venue":"soroswap","x":"1000","y":"1000","fee":null,"wasm_hash":SORO_PAIR,"stable":false});
+        assert_eq!(indicative(&x, m, d(10), d(10))["eligible"], true);
+        x["wasm_hash"] = "00".into();
+        assert_eq!(indicative(&x, m, d(10), d(10))["eligible"], false)
+    }
+    #[test]
+    fn unverified_models_never_enter_best_quote() {
+        let m = Market::read(&benchmark::RECORDING["frames"][0]["markets"][KEYS[0]]);
+        let mut x = json!({"venue":"aquarius","x":"1000","y":"1000","fee":30,"stable":false});
+        let report = |v: &V| indicative(v, m, d(10), d(10));
+        assert_eq!(report(&x)["eligible"], false);
+        assert!(report(&x)["fee_on_input"]["buy_bps"].is_string());
+        x["stable"] = true.into();
+        assert!(report(&x)["fee_on_input"].is_null());
+        x["venue"] = "soroswap".into();
+        assert_eq!(report(&x)["reason"], "FEE_UNVERIFIED")
+    }
+}

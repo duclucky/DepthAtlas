@@ -295,7 +295,7 @@ fn timeline(db: &Connection, k: &str, days: i64, at: i64) -> Res<V> {
  "stalled":latest["slot"].as_i64().is_none_or(|s|end-s>STEP)}),
     )
 }
-fn frame(db: &Connection, m: &V, at: i64, aqua: bool) -> Res<V> {
+fn frame(db: &Connection, m: &V, at: i64, aqua: bool, comparison: bool) -> Res<V> {
     let dex = raw(db, m, "soroban")?;
     let (_, e, venues) = soroban::inspect(None, Some(&dex))?;
     if aqua {
@@ -320,13 +320,20 @@ fn frame(db: &Connection, m: &V, at: i64, aqua: bool) -> Res<V> {
             json!({"id":p["id"],"venue":"native","x":p["base"],"y":p["quote"],"fee":"30","model_status":"VERIFIED_PROTOCOL_FORMULA","capture_id":s["capture_id"]}),
         ];
         let mut excluded = vec![];
-        let (more, _) = aligned(i, &venues);
+        let (more, gaps) = aligned(i, &venues);
+        let mut context = Vec::new();
         for entry in more {
             let venue = key(&entry["venue"]);
             let row = arr(&venues[venue])
                 .iter()
                 .find(|v| v["id"] == entry["id"])
                 .ok_or("POOL")?;
+            if comparison {
+                context.push(
+                    json!({"id":entry["id"],"ledger":entry["ledger"],"venue":venue,
+                "x":entry["base"],"y":entry["quote"],"fee":row["fee"],"stable":row["stable"],"wasm_hash":row["wasm_hash"]}),
+                );
+            }
             let reason = if val(&entry["base"]).min(val(&entry["quote"])) <= d(0) {
                 Some("NONPOSITIVE_RESERVES")
             } else if venue == "soroswap" {
@@ -369,6 +376,9 @@ fn frame(db: &Connection, m: &V, at: i64, aqua: bool) -> Res<V> {
             prices.insert(quote, mark);
         }
         markets[k] = json!({"base":pair["base"],"quote":pair["quote"],"pools":models,"excluded":excluded,"reference":ratio,"shares":raw_pool["total_shares"]});
+        if comparison {
+            markets[k]["venues"] = json!({"pools":context,"gaps":gaps});
+        }
     }
     check(
         start >= pos(&m["started_ms"])? && end <= pos(&m["observed_ms"])? && end - start <= 120000,
@@ -488,7 +498,7 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
             &sql(db.query_row("SELECT * FROM cycles WHERE slot=?", [s], row))?,
             at,
         )?;
-        let f = frame(db, &m, at, arg == "aqua")?;
+        let f = frame(db, &m, at, arg == "aqua", task == "allocation" && s == slot)?;
         cache.insert(s, f.clone());
         Ok(f)
     };

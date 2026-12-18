@@ -1,6 +1,6 @@
 'use strict';
 // A one-page, local PDF with selectable text. Contents use printable ASCII only.
-function allocationBrief(s,p){
+function allocationBrief(s,p,proposal=false){
  const clean=x=>String(x).replace(/[^ -~]/g,' ').replace(/[\\()]/g,'\\$&');
  const blue='0.08 0.28 0.76',ink='0.06 0.14 0.24',muted='0.26 0.33 0.44';
  let body='';
@@ -10,7 +10,7 @@ function allocationBrief(s,p){
  }
  rect(0,712,595,130,ink);
  line(36,801,'DepthAtlas    /    STELLAR MAINNET',12,'0.6 0.79 1',true);
- line(36,759,'Liquidity allocation brief',26,'1 1 1',true);
+ line(36,759,proposal?'Treasury funding review':'Liquidity allocation brief',26,'1 1 1',true);
  line(36,733,s.coverage.mode+'    /    '+time(s.frame.observed_ms)+'    /    NATIVE POOLS ONLY',10,'1 1 1');
  const a=s.params;
  line(36,682,'SCENARIO    /    '+a.objective.toUpperCase(),10,blue,true);
@@ -20,6 +20,25 @@ function allocationBrief(s,p){
  [['PASSING',p.covered+' / '+p.rows.length],['EQUAL SPLIT',p.equal+' / '+p.rows.length],['ALLOCATED',money(p.spent_usdc)],['UNUSED',money(p.remaining_usdc)]].forEach(([k,v],i)=>{
   line(46+130*i,608,k,9,muted,true);line(46+130*i,580,v,12,blue,true);
  });
+ if(proposal){
+  const d=s.treasury,eff=p.impact;
+  const row=(y,values,head=false)=>values.forEach((v,i)=>line([36,155,257,349,454][i],y,v,head?8:9,head?blue:ink,head||i===0));
+  row(532,['POLICY','USDC','NOMINAL PASS','STRESS PASS','VOLUME'],true);
+  d.strategies.forEach((x,i)=>row(514-i*16,[titles[x.objective],money(x.spent_usdc),x.nominal+' / '+p.rows.length,x.stressed+' / '+p.rows.length,pct(x.volume_coverage_pct)]));
+  line(36,443,'Demand floor '+pct(d.demand_floor_pct)+'    /    Priority '+(d.priority||'none')+'    /    Stress uses the recent depth drop and +/-20% prices.',9,muted);
+  line(36,421,'REVIEW QUEUE    /    '+(d.prior_ms?'Compared with '+time(d.prior_ms):'Prior hour unavailable'),10,blue,true);
+  row(401,['MARKET','USDC','DEPTH CHANGE','ALERT','REVIEW'],true);
+  d.rows.forEach((x,i)=>{
+   const y=383-19*i;rect(36,y+13,521,.5,'0.83 0.87 0.93');
+   row(y,[label(market(x.pair_id)),money(x.spent_usdc),pct(x.depth_change_pct),x.warning.replaceAll('_',' '),x.action.replaceAll('_',' ')]);
+  });
+  line(36,208,'COUNTERFACTUAL    /    NATIVE POOLS',10,blue,true);
+  ['Against no funding: '+eff.extra_passes+' extra passes. Volume gain '+(eff.incremental_coverage_pp==null?'unavailable':Number(eff.incremental_coverage_pp).toFixed(5)+' percentage points')+'.',
+   'Deposit difference vs equal split: '+money(eff.mean_capital_saved_vs_equal_usdc)+' USDC saved. Modeled cost reduction: '+money(eff.mean_probe_savings_usdc)+' USDC.',
+   'One independent quote per direction per market at nominal prices. No financial returns assumed.',
+   s.coverage.mode==='ARCHIVED'?'No matched venue snapshot in this archive.':money(s.venue_review.review_capital_usdc)+' USDC of deposits overlap with passing routes using SDEX or eligible Soroswap pools.',
+   'Native withdrawal only. Orders can change. Unverified Soroban pricing excluded. No execution.'].forEach((v,i)=>line(36,186-i*16,v,9,muted));
+ }else{
  const cols=[36,146,224,297,400,487];
  const row=(y,x,header)=>x.forEach((v,i)=>line(cols[i],y,v,header?9:10,header?muted:ink,header||!i));
  row(527,['MARKET','BEFORE','AFTER','USDC','OUTCOME','LEDGER'],true);
@@ -36,6 +55,7 @@ function allocationBrief(s,p){
  'Exposure counts deposits missing at least one recent depth shock. Historical samples only.',
  '90 slices across selected markets. Both directions must pass. USDC* has a separate issuer.',
  'Native pools only. No order books, Soroban swaps, fees earned or execution. No funds move.'].forEach((v,i)=>line(36,186-i*16,v,10,muted));
+ }
  rect(36,101,520,1,blue);line(36,78,'SCAN SHA-256    /    '+s.report_id,9,muted);
  line(36,44,'DepthAtlas     /     Public data, read only',10,ink,true);line(530,44,'1 / 1',10);
  const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -46,4 +66,5 @@ function allocationBrief(s,p){
  objs.forEach((o,i)=>{xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n';pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});
  return pdf+xref+'trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF\n';
 }
+$('proposal').onclick=()=>{if(scan&&plan&&!dirty)download(allocationBrief(scan,plan,true),'application/pdf','depthatlas-treasury.pdf');};
 $('pdf').onclick=()=>{if(scan&&plan&&!dirty)download(allocationBrief(scan,plan),'application/pdf','depthatlas-allocation.pdf');};

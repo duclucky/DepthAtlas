@@ -275,6 +275,12 @@ async fn main() {
             }
             return;
         }
+        [k] if k == "--books" => {
+            std::thread::spawn(venues::collect)
+                .join()
+                .expect("book thread");
+            return;
+        }
         [k] if k == "--record" => recorder::supervise(db),
         [k] if k == "--tick" => {
             match recorder::tick(db) {

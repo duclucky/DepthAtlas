@@ -22,6 +22,15 @@ const dest='native/target';
    assert.equal(await page.$$eval('#map g[role]',a=>a.length),9);
    assert(await page.evaluate(()=>pct(99.9983856)==='99.9984%'&&pct(0.00001)==='<0.0001%'&&percent('100.49')==='1.0049%'));
    await page.screenshot({path:dest+'/atlas-'+width+'.png'});
+   assert(await page.evaluate(()=>scan.venue_review.rows.length===9&&scan.treasury.strategies.length===4&&document.querySelectorAll('#queue .decision').length===9));
+   assert(await page.evaluate(()=>document.querySelector('#insight .impact').textContent.includes('Volume gain')));
+   if(width===1440){
+    const memo=await page.evaluate(()=>allocationBrief(scan,plan,true));
+    assert(memo.includes('Treasury funding review')&&memo.includes('REVIEW QUEUE')&&memo.includes('COUNTERFACTUAL'));
+    fs.writeFileSync(dest+'/atlas-treasury.pdf',memo,'ascii');
+    await page.$eval('#proposal',e=>e.click());
+    console.log('Order books with two-sided depth',await page.evaluate(()=>scan.venue_review.book_complete));
+   }
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.$eval('[aria-label="Inspect AQUA"]',e=>e.dispatchEvent(new MouseEvent('click')));
    await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===4);
@@ -30,7 +39,21 @@ const dest='native/target';
     const pdf=await page.evaluate(()=>allocationBrief(scan,plan));
     assert(pdf.includes('AQUA:')&&!pdf.includes('SSLX / USDC')&&pdf.includes(' / 4'));
     fs.writeFileSync(dest+'/atlas-aqua.pdf',pdf,'ascii');
-    await page.click('#test');
+    await page.$eval('a[href="#treasury"]',e=>e.click());
+    await page.$eval('#scenario-name',e=>{e.value='Issuer review'});
+    await page.$eval('#save-plan',e=>e.click());
+    await page.waitForSelector('#saved-list article details');
+    await page.$eval('#strategies button:nth-of-type(3)',e=>e.click());
+    await page.waitForFunction(()=>scan?.params.objective==='robust'&&scan.pairs.length===4);
+    assert(await page.$eval('#saved-list',e=>e.textContent.includes('Different settings')));
+    await page.$eval('#saved-list button',e=>e.click());
+    await page.waitForFunction(()=>scan?.params.objective==='capital'&&scan.pairs.length===4);
+    await page.waitForSelector('#saved-list article details');
+    await page.$eval('#saved-list button:last-child',e=>e.click());
+    assert.equal((await page.$$('#saved-list article')).length,0);
+    await page.$eval('#venue-review button',e=>e.click());
+    assert(await page.$eval('#venue-detail',e=>e.textContent.includes('SDEX')));
+    await page.$eval('#test',e=>e.click());
     await page.waitForSelector('#export:not([hidden])');
     assert(await page.evaluate(()=>report.params.asset_id===focus.id&&report.pairs.length===4&&report.windows.every(w=>w.results.equal.rows.length===4)));
    }
@@ -58,7 +81,8 @@ const dest='native/target';
  await page.waitForSelector('#export:not([hidden])',{timeout:45000});
  console.log(await page.$eval('#metrics h3',e=>e.innerText));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- assert.equal(await page.$$eval('#metrics .table',a=>a.length),7);
+ assert.equal(await page.$$eval('#metrics .table',a=>a.length),8);
+ assert(await page.evaluate(()=>report.summary.at(-1).method==='unfunded'&&report.summary[0].impact.extra_passes===report.summary[0].passed-report.summary.at(-1).passed));
  assert(await page.evaluate(()=>report.execution_authorized===false && report.summary.every(x=>!x.windows||x.windows===x.losses+x.ties+x.wins)));
  if(await page.$eval('#period',e=>!e.hidden)){
   for(const hours of [72,168]){

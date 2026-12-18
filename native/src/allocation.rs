@@ -8,13 +8,14 @@ use crate::{
 };
 use serde_json::{Value as V, json};
 type Units = [usize; 9];
-const METHODS: [&str; 6] = [
+const METHODS: [&str; 7] = [
     "depthatlas",
     "equal",
     "tvl",
     "volume",
     "nearest",
     "buffered",
+    "unfunded",
 ];
 
 struct Policy<'a> {
@@ -346,7 +347,7 @@ impl<'a> Decision<'a> {
  "volume_coverage_pct":if available==rows.len(){percentage(covered,total)}else{None},
  "off_target_capital_usdc":risk.fixed()})
     }
-    fn plans(&self) -> [Option<Units>; 6] {
+    fn plans(&self) -> [Option<Units>; 7] {
         let ids = &self.policy.scope;
         let mut failing = ids
             .iter()
@@ -374,6 +375,7 @@ impl<'a> Decision<'a> {
             volume.then(|| self.split(ALL.map(|i| self.signal[i].volume.unwrap_or_default()))),
             Some(self.split(ALL.map(|i| flat(failing.contains(&i))))),
             Some(self.pad(capital, false, false)),
+            Some([0; 9]),
         ]
     }
     fn spend(&self, i: usize, u: usize) -> D {
@@ -411,6 +413,9 @@ impl<'a> Decision<'a> {
         let mut covered = 0;
         let (total, bars) = self.totals();
         let mut risk_capital = d(0);
+        let mut equal_spend = d(0);
+        let mut idle_rows = Vec::new();
+        let (mut probe, mut idle_cost) = (d(0), d(0));
         let mut before = 0;
         let mut equal = 0;
         for &i in &p.scope {
@@ -420,6 +425,12 @@ impl<'a> Decision<'a> {
             let after = self.risk(i, u[i], p.args.robust);
             let equal_cost = self.risk(i, eq[i], p.args.robust);
             let pass = after <= p.args.target;
+            let prior = impact::quote_cost(m, Default::default(), p.args.trade, p.exit);
+            let next = impact::quote_cost(m, a, p.args.trade, p.exit);
+            idle_cost = idle_cost + prior;
+            probe = probe + next;
+            equal_spend = equal_spend + self.spend(i, eq[i]);
+            idle_rows.push(json!({"met":original<=p.args.target,"spent_usdc":"0"}));
             before += usize::from(original <= p.args.target);
             covered += usize::from(pass);
             equal += usize::from(equal_cost <= p.args.target);
@@ -451,7 +462,7 @@ impl<'a> Decision<'a> {
             };
             rows.push(json!({"pair_id":KEYS[i],"pool_id":frame["markets"][KEYS[i]]["pools"][0]["id"],"units":u[i],"required_units":(needed<=N).then_some(needed),
  "state":state,"spent_usdc":cost.fixed(),"base":a.x.fixed(),"quote":a.quote.fixed(),"before_bps":original.bps(),"after_bps":after.bps(),"equal_bps":equal_cost.bps(),
- "met":pass,"volume_usdc":s.volume.map(D::text),"bars":s.bars,"demand_status":self.demand_status(i),
+ "met":pass,"probe_savings_usdc":(prior-next).text(),"volume_usdc":s.volume.map(D::text),"bars":s.bars,"demand_status":self.demand_status(i),
  "demand_weight":self.demand_weight(i,total,bars).text(),"turnover_pct":s.volume.and_then(|v|if needed<=N{percentage(v,self.spend(i,needed))}else{None}),
  "nominal_bps":self.risk(i,u[i],false).bps(),"buffer_units":u[i].saturating_sub(needed),"rms_depth_pct":(s.rms*d(100)).text(),
  "tail_drop_pct":(s.tail*d(100)).text(),"shock_samples":s.depth.len(),"shock_misses":misses,"gain_bps_per_1000":gain}));
@@ -465,6 +476,14 @@ impl<'a> Decision<'a> {
             .as_object_mut()
             .unwrap()
             .extend(base.as_object().unwrap().clone());
+        result["probe_cost_usdc"] = probe.text().into();
+        let mut idle = self.demand_metrics(&idle_rows);
+        idle["covered"] = before.into();
+        idle["probe_cost_usdc"] = idle_cost.text().into();
+        let mut effect = impact::Comparison::default();
+        effect.observe(&result, &idle, &json!({"spent_usdc":equal_spend.fixed()}));
+        result["impact"] = effect.report();
+        result["unfunded"] = idle;
         result
     }
 }
@@ -479,6 +498,7 @@ fn window(data: &V, t: usize, p: &Policy) -> V {
     let mut results = json!({});
     for (name, units) in METHODS.iter().zip(plans) {
         let Some(u) = units else { continue };
+        let mut probe = d(0);
         let mut covered = 0;
         let mut spent = d(0);
         let mut rows = vec![];
@@ -486,13 +506,16 @@ fn window(data: &V, t: usize, p: &Policy) -> V {
             let a = z.g.table[i][u[i]];
             let cost = z.spend(i, u[i]);
             spent = spent + cost;
-            let loss = future[i].loss(future[i].carry(z.g.markets[i], a), p.args.trade, p.exit, 0);
+            let carried = future[i].carry(z.g.markets[i], a);
+            let loss = future[i].loss(carried, p.args.trade, p.exit, 0);
+            probe = probe + impact::quote_cost(future[i], carried, p.args.trade, p.exit);
             let met = loss <= p.args.target;
             covered += usize::from(met);
             rows.push(json!({"pair_id":KEYS[i],"units":u[i],"spent_usdc":cost.fixed(),"loss_bps":loss.bps(),"met":met}));
         }
         assert!(spent <= p.args.budget);
         let mut result = z.demand_metrics(&rows);
+        result["probe_cost_usdc"] = probe.text().into();
         result["covered"] = covered.into();
         result["spent_usdc"] = spent.fixed().into();
         result["rows"] = V::Array(rows);
@@ -507,9 +530,11 @@ fn summary(w: &[V], size: usize) -> V {
     let rows = METHODS.map(|name| {
         let (mut total,mut covered,mut at_risk,mut spent)=(d(0),d(0),d(0),d(0));
         let (mut n,mut wins,mut ties,mut passes,mut matched,mut weighted_hours)=(0,0,0,0,0,0);
+        let mut effect=impact::Comparison::default();
         for v in w {
             let x=&v["results"][name];
             if x.is_null(){continue}
+            effect.observe(x,&v["results"]["unfunded"],&v["results"]["equal"]);
             let a=v["results"]["depthatlas"]["covered"].as_i64().unwrap();
             let b=x["covered"].as_i64().unwrap();
             n+=1;
@@ -526,7 +551,7 @@ fn summary(w: &[V], size: usize) -> V {
         }
         let denominator=d(n*size as i64);
         json!({
-            "method":name,"windows":n,"passed":passes,"matched":matched,
+            "method":name,"impact":effect.report(),"windows":n,"passed":passes,"matched":matched,
             "pass_pct":percentage(d(passes),denominator),"matched_pct":percentage(d(matched),denominator),
             "volume_coverage_pct":percentage(covered,total),"volume_hours":weighted_hours,
             "mean_off_target_usdc":(n>0).then(||(at_risk/d(n)).text()),
@@ -536,6 +561,96 @@ fn summary(w: &[V], size: usize) -> V {
     });
     json!(rows)
 }
+
+// Reprice each policy under the same two tests so that unlike pass criteria
+// never appear in a single comparison column.
+fn treasury(data: &V, t: usize, p: &Policy, plan: &V, venue: &V) -> V {
+    let frame = &data["frames"][t];
+    let strategies=["capital","coverage","robust","demand"].map(|mode|{
+     let scenario=Policy{args:Args{robust:mode=="robust",..p.args},mode,scope:p.scope.clone(),
+         exit:p.exit,priority:if mode=="demand"{p.priority}else{None},
+         floor:if p.mode=="demand"{p.floor}else{d(1)}};
+     let z=Decision::new(data,t,&scenario);
+     let u=z.plans()[0].unwrap();
+     let mut spent=d(0);
+     let mut nominal=0;
+     let mut stressed=0;
+     let mut rows=vec![];
+     for &i in &p.scope{
+        let amount=z.spend(i,u[i]);
+        let v=z.risk(i,u[i],false);
+        let stress=fire::loss(shock(z.g.markets[i],-z.signal[i].tail),z.g.table[i][u[i]],
+          Args{robust:true,..p.args},p.exit).max(v);
+        spent=spent+amount;
+        nominal+=usize::from(v<=p.args.target);
+        stressed+=usize::from(stress<=p.args.target);
+        rows.push(json!({"pair_id":KEYS[i],"spent_usdc":amount.fixed(),"met":v<=p.args.target,"stress_met":stress<=p.args.target}));
+     }
+     let fractions=z.demand_metrics(&rows);
+     json!({"objective":mode,"spent_usdc":spent.fixed(),"nominal":nominal,"stressed":stressed,
+        "volume_coverage_pct":fractions["volume_coverage_pct"],"rows":rows})
+ });
+    let prev = t
+        .checked_sub(1)
+        .map(|i| &data["frames"][i])
+        .filter(|v| !v.is_null());
+    let mut alerts = 0;
+    let rows = p
+        .scope
+        .iter()
+        .enumerate()
+        .map(|(idx, &i)| {
+            let k = KEYS[i];
+            let r = &plan["rows"][idx];
+            let route = &venue["rows"][idx];
+            let m = Market::read(&frame["markets"][k]);
+            let now = m.loss(Default::default(), p.args.trade, p.exit, 0);
+            let changes = prev.map(|f| {
+                let was = Market::read(&f["markets"][k]);
+                let old = was.loss(Default::default(), p.args.trade, p.exit, 0);
+                let change =
+                    ((m.pool.x * m.pool.y / (was.pool.x * was.pool.y)).sqrt() - d(1)) * d(100);
+                (
+                    change,
+                    now - old,
+                    old <= p.args.target && now > p.args.target,
+                )
+            });
+            let warning = match changes {
+                None => "NO_PRIOR",
+                Some((_, _, true)) => "NEW_BREACH",
+                Some((x, _, _)) if x <= d(-5) => "DEPTH_DROP",
+                Some((_, x, _)) if x >= d(10) => "COST_UP",
+                _ => "STABLE",
+            };
+            if !matches!(warning, "STABLE" | "NO_PRIOR") {
+                alerts += 1
+            }
+            let action = if route["review_deposit"] == true {
+                "CHECK_VENUE"
+            } else if r["state"] == "INTACT" {
+                "HOLD"
+            } else if r["state"] == "RESTORED" {
+                "FUND"
+            } else if route["met_without_deposit"] == true && now > p.args.target {
+                "CHECK_VENUE"
+            } else if r["state"] == "UNMET" {
+                "REVIEW_LIMIT"
+            } else if p.mode == "demand"
+                && matches!(r["demand_status"].as_str(), Some("BELOW_FLOOR" | "MISSING"))
+            {
+                "CHECK_DEMAND"
+            } else {
+                "DEFER"
+            };
+            json!({"pair_id":k,"action":action,"warning":warning,"spent_usdc":r["spent_usdc"],
+       "depth_change_pct":changes.map(|x|x.0.text()),"cost_change_bps":changes.map(|x|x.1.text())})
+        })
+        .collect::<Vec<_>>();
+    json!({"strategies":strategies,"prior_ms":prev.map(|f|&f["proof"]["observed_ms"]),"alerts":alerts,"rows":rows,
+    "demand_floor_pct":if p.mode=="demand"{p.floor.text()}else{"1".to_string()},"priority":p.priority.map(|i|KEYS[i])})
+}
+
 fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool) -> Res<V> {
     let frames = arr(&data["frames"]);
     let volumes = arr(&data["volumes"]);
@@ -588,6 +703,14 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
     } else {
         let z = Decision::new(data, last, policy);
         body["plan"] = z.preview(&frames[last]);
+        body["venue_review"] = venues::compare(
+            &frames[last],
+            &body["plan"],
+            policy.args,
+            policy.exit,
+            p["dataset"] == "history",
+        );
+        body["treasury"] = treasury(data, last, policy, &body["plan"], &body["venue_review"]);
         body["rows"] = json!(ALL.map(|i| {
             let k = KEYS[i];
             let m = &frames[last]["markets"][k];
@@ -679,6 +802,31 @@ mod tests {
     use super::*;
     fn sample() -> V {
         json!({"dataset":"bundle","budget_usdc":"100000","trade_usdc":"100","target_bps":"100","include_aquarius":false,"objective":"robust","exit_pct":50,"asset_id":"all","priority_pair":"","allocator":"v2","hours":12,"observed_ms":RECORDING["frames"][12]["proof"]["observed_ms"]})
+    }
+    #[test]
+    fn treasury_warns_only_from_adjacent_data() {
+        let p = sample();
+        let policy = Policy::parse(&p, true).unwrap();
+        let mut data = RECORDING.clone();
+        let plan = Decision::new(&data, 12, &policy).preview(&data["frames"][12]);
+        let mut venue =
+            venues::compare(&data["frames"][12], &plan, policy.args, policy.exit, false);
+        let k = KEYS[0];
+        for field in ["x", "y"] {
+            data["frames"][11]["markets"][k]["pools"][0][field] =
+                (val(&data["frames"][12]["markets"][k]["pools"][0][field]) * d(2))
+                    .text()
+                    .into();
+        }
+        venue["rows"][0]["review_deposit"] = true.into();
+        let check = treasury(&data, 12, &policy, &plan, &venue);
+        assert_eq!(check["rows"][0]["warning"], "DEPTH_DROP");
+        assert_eq!(check["rows"][0]["action"], "CHECK_VENUE");
+        data["frames"][11] = V::Null;
+        let missing = treasury(&data, 12, &policy, &plan, &venue);
+        assert_eq!(missing["alerts"], 0);
+        assert_eq!(missing["rows"][0]["warning"], "NO_PRIOR");
+        assert!(missing["rows"][0]["cost_change_bps"].is_null())
     }
     #[test]
     fn gaps_and_no_future_signals() {

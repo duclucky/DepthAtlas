@@ -64,6 +64,20 @@ function changeScope(id){
  if(busy)return;
  $('priority').value='';$('issuer').value=id;settings();run(review);
 }
+function impact(root,x,replay){
+ const box=add(root,'div',null,'impact');
+ add(box,'h3',replay?'One hour later · incremental impact':'What changes if you fund this plan?');
+ const line=add(box,'div',null,'stats');
+ const show=(v,digits=2)=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:digits});
+ for(const [k,v] of [
+ ['Extra passes',x.extra_passes],
+ ['Volume gain · pp',show(x.incremental_coverage_pp,5)],
+ ['USDC / extra pass',show(x.capital_per_extra_pass_usdc)],
+ ['Saved vs equal · USDC',show(x.mean_capital_saved_vs_equal_usdc)]
+ ])add(add(line,'div',k),'strong',v);
+ add(box,'p','Versus no funding. Volume gain uses '+x.volume_hours+' complete '+(replay?'hours':'snapshots')+' and is in percentage points. Capital saved compares deposits with equal split.','hint');
+ add(box,'p','Modeled trading cost reduction '+show(x.mean_probe_savings_usdc,5)+' USDC'+(replay?' per hour tested':'')+' · '+show(x.probe_savings_per_1000_usdc,5)+' per 1,000 USDC deployed. One independent trade each way per market at nominal prices. No realized savings or returns.','hint');
+}
 function insights(){
  const e=$('insight');e.replaceChildren();
  const stats=add(e,'div',null,'stats');
@@ -71,6 +85,7 @@ function insights(){
   add(add(stats,'div',k),'strong',v);
  }
  add(e,'p','Volume observed in '+plan.markets_observed+' of '+plan.rows.length+' markets over up to six hours. Exposure counts funded capital missing the limit under at least one observed hourly depth change. No probability forecast.','hint');
+ impact(e,plan.impact,false);
  add(e,'h3','Minimum USDC by coverage');
  const steps=add(e,'div',null,'steps');
  for(const x of plan.frontier){
@@ -123,6 +138,150 @@ function tableRow(parent,heads,values,button=false){
   cell.append(values?values[i]:h);
  });return el;
 }
+const titles={capital:'Capital efficiency',coverage:'Max coverage',robust:'Resilience',demand:'Demand'};
+const actions={CHECK_VENUE:'Verify alternative venue depth',HOLD:'Hold · already passes',FUND:'Consider the modeled deposit',REVIEW_LIMIT:'Revisit the budget or limit',CHECK_DEMAND:'Review demand evidence',DEFER:'Defer within this budget'};
+const flags={NO_PRIOR:'No prior hour',COST_UP:'Cost rose ≥10 bps',NEW_BREACH:'New breach',DEPTH_DROP:'Depth fell ≥5%',STABLE:'No trigger'};
+const vault='depthatlas.scenarios.v1';
+function savedPlans(){
+ try{
+  const data=JSON.parse(localStorage.getItem(vault)||'[]');
+  return Array.isArray(data)?data.filter(x=>x&&x.version===1&&typeof x.name==='string'&&x.params&&x.params.objective in titles&&Array.isArray(x.rows)&&x.rows.every(y=>y&&typeof y.pair_id==='string')&&Number.isSafeInteger(x.at)&&x.at>0&&x.at<9e12).slice(0,12):[];
+ }catch{return []}
+}
+function sameScenario(p,q){
+ return ['dataset','asset_id','trade_usdc','budget_usdc','target_bps','objective','priority_pair','exit_pct','min_turnover_pct'].every(k=>p[k]===q[k]);
+}
+function storeList(items){
+ try{localStorage.setItem(vault,JSON.stringify(items));return true}
+ catch{$('saved-note').textContent='Browser storage is unavailable. Use Plan JSON to keep this analysis.';return false}
+}
+function savePlan(){
+ if(!scan||dirty||busy)return;
+ const items=savedPlans();
+ if(items.length>=12){$('saved-note').textContent='12 scenarios saved. Remove one to add another.';return}
+ const name=$('scenario-name').value.trim()||((focus?asset(focus.asset):'All')+' · '+titles[config.objective]);
+ const rows=plan.rows.map(({pair_id,before_bps,spent_usdc,met})=>({pair_id,before_bps,spent_usdc,met}));
+ const snapshot={version:1,params:config,at:scan.frame.observed_ms,id:scan.report_id,name,rows,covered:plan.covered,spent:plan.spent_usdc};
+ if(storeList([snapshot,...items])){
+    $('scenario-name').value='';$('saved-note').textContent='Saved in this browser only. Reopen to reprice with the latest available observation.';savedList();
+ }
+}
+function restore(item){
+ if(busy||!scan)return;
+ const p=item.params;
+ if(![...$('issuer').options].some(o=>o.value===p.asset_id))return;
+ for(const [k,v] of Object.entries({issuer:p.asset_id,trade:p.trade_usdc,budget:p.budget_usdc,limit:Number(p.target_bps)/100,exit:p.exit_pct,objective:p.objective,turnover:p.min_turnover_pct??1}))$(k).value=v;
+ settings();$('priority').value=p.priority_pair||'';
+ if(!$('controls').reportValidity()){clearResults();dirty=true;return}
+ archived=p.dataset==='bundle';
+ $('saved-note').textContent='Repricing '+item.name+' · '+time(item.at);
+ run(review);
+}
+function savedList(){
+ const root=$('saved-list');root.replaceChildren();
+ for(const [i,item] of savedPlans().entries()){
+   const p=item.params,card=add(root,'article');
+   add(card,'strong',item.name);
+   add(card,'p',time(item.at)+' · '+(p.dataset==='history'?'Recorded':'Archive')+' · '+p.asset_id.split(':')[0]+' · '+titles[p.objective]+' · '+money(p.budget_usdc)+' USDC cap · '+p.exit_pct+'% exit');
+   add(card,'p','Saved '+item.covered+' / '+item.rows.length+' passing · '+money(item.spent)+' USDC allocated');
+   if(sameScenario(p,config)&&plan.rows.length===item.rows.length&&plan.rows.every((x,j)=>x.pair_id===item.rows[j].pair_id)){
+    const diff=Number(plan.spent_usdc)-Number(item.spent);
+    const changed=plan.rows.filter((r,j)=>r.met!==item.rows[j].met);
+    add(card,'p',item.at===scan.frame.observed_ms?'Same recording.':('Current minus saved · '+money(diff)+' USDC · '+(plan.covered-item.covered)+' passes · '+changed.length+' markets changed status'));
+    const more=add(card,'details');add(more,'summary','Compare market changes');
+    plan.rows.forEach((r,j)=>{
+      const was=item.rows[j];
+      add(more,'p',label(market(r.pair_id))+' · before funding '+percent(was.before_bps)+' → '+percent(r.before_bps)+' · deposit '+money(was.spent_usdc)+' → '+money(r.spent_usdc)+' USDC');
+    });
+   }else add(card,'p','Different settings or scope. Reopen for a matched comparison.');
+   const controls=add(card,'div',null,'actions');
+   add(controls,'button','Reopen & reprice').onclick=()=>restore(item);
+   add(controls,'button','Remove').onclick=()=>{
+    const items=savedPlans();
+    if(items[i]?.id!==item.id){savedList();return}
+    items.splice(i,1);if(storeList(items))savedList();
+   };
+ }
+}
+function treasury(){
+ const d=scan.treasury,root=$('strategies');root.replaceChildren();
+ const heads=['Policy','USDC allocated','Nominal pass','Stress pass','Volume covered'];
+ tableRow(root,heads);
+ for(const x of d.strategies){
+   const of=n=>n+' / '+plan.rows.length;
+   const line=tableRow(root,heads,[titles[x.objective],money(x.spent_usdc),of(x.nominal),of(x.stressed),pct(x.volume_coverage_pct)],true);
+   line.classList.toggle('selected',x.objective===config.objective);
+   line.onclick=()=>{
+     if(busy)return;
+     if(x.objective==='demand'&&config.objective!=='demand'){$('turnover').value=1;$('priority').value=''}
+     $('objective').value=x.objective;settings();run(review);
+   };
+ }
+ add(root,'p','Select a policy to apply it. Common stress uses ±20% price moves and the worst recent depth drop. Volume uses nominal prices. Demand floor '+pct(d.demand_floor_pct)+' · priority '+(d.priority||'none')+'.','hint');
+ const queue=$('queue');queue.replaceChildren();
+ add(queue,'h3',d.prior_ms?d.alerts+' review alerts · previous hour':'No comparable prior hour');
+ add(queue,'p','Change in native depth and unfunded two-way cost since '+(d.prior_ms?time(d.prior_ms):'the missing hourly observation')+'. Flags mark a new breach, a depth decline of 5% or more, or a cost increase of 10 bps or more.','hint');
+ const rank=x=>x.warning!=='STABLE'&&x.warning!=='NO_PRIOR'?0:x.action==='CHECK_VENUE'?1:2;
+ for(const r of [...d.rows].sort((a,b)=>rank(a)-rank(b))){
+   const card=add(queue,'article',null,'decision');
+   add(card,'strong',label(market(r.pair_id)));
+   add(card,'span',flags[r.warning],rank(r)===0?'miss':'');
+   add(card,'span',r.depth_change_pct==null?'—':pct(r.depth_change_pct)+' depth · '+money(r.cost_change_bps)+' bps');
+   add(card,'span',actions[r.action]+' · '+money(r.spent_usdc)+' USDC');
+ }
+ savedList();
+}
+$('save-plan').onclick=savePlan;
+
+function venueReview(){
+ const root=$('venue-review'),v=scan.venue_review;
+ root.replaceChildren();
+ add(root,'div','STELLAR  /  BEFORE FUNDING','kicker');
+ add(root,'h3','Could another venue cover the trade?');
+ add(root,'p',archived?'The fixed archive has no paired order books. Only native reserves are priced here.':
+  'Book depth covers both directions for '+v.book_complete+' / '+v.rows.length+' markets. Review '+money(v.review_capital_usdc)+' USDC of proposed deposits where alternative quotes meet the limit in both directions.');
+ add(root,'p','The withdrawal affects the native pool only. Compare single-venue trades against the native reference price in each direction. The book is a separate observation, up to 50 levels per side. Quotes can disappear. This check leaves the native plan and replay unchanged.','hint');
+ const heads=['Market','Native buy / sell','Book buy / sell','Best buy / sell','Review'];
+ tableRow(root,heads);
+ const value=x=>x==null?'—':percent(x);
+ const both=(x,y)=>value(x)+' / '+value(y);
+ for(const r of v.rows){
+  const b=r.book;
+  const line=tableRow(root,heads,[label(market(r.pair_id)),both(r.native_buy_bps,r.native_sell_bps),both(b.buy_bps,b.sell_bps),
+    r.buy_on+' / '+r.sell_on,r.review_deposit?'Check funding':r.met_without_deposit?'Within limit':'Above limit'],true);
+  line.lastChild.className=r.review_deposit?'miss':r.met_without_deposit?'pass':'';
+  line.onclick=()=>{
+    for(const node of root.querySelectorAll('button'))node.classList.toggle('selected',node===line);
+    const e=$('venue-detail');e.replaceChildren();
+    add(e,'strong',label(market(r.pair_id))+' · Best observed buy / sell cost '+both(r.best_buy_bps,r.best_sell_bps));
+    add(e,'p','SDEX · '+b.status.replaceAll('_',' ')+(b.ledger?' · '+b.bids+' bids / '+b.asks+' asks · Ledger '+b.ledger+' · '+time(b.observed_ms):''));
+    if(b.ledger){
+     const link=add(e,'a','Check the current Horizon book ↗');link.href=b.source;link.target='_blank';link.rel='noopener noreferrer';
+    }
+    if(r.review_deposit)add(e,'p','Review the '+money(allocation(r.pair_id).spent_usdc)+' USDC deposit. Check whether the alternative will still be available.','miss');
+    for(const pool of r.soroban){
+      const box=add(e,'div',null,'venue-pool');
+      const a=add(box,'a',(pool.venue==='aquarius'?'Aquarius':'Soroswap')+' · Ledger '+pool.ledger+' ↗');
+      a.href='https://stellar.expert/explorer/public/contract/'+pool.id;a.target='_blank';a.rel='noopener noreferrer';
+      add(box,'p',money(pool.x)+' '+asset(market(r.pair_id).base)+' / '+money(pool.y)+' '+asset(market(r.pair_id).quote)+' · '+(pool.fee==null?'Unknown fee':pool.fee+' bps fee'));
+      if(pool.fee_on_input){
+       const f=p=>both(p.buy_bps,p.sell_bps);
+       add(box,'p','Indicative buy / sell with input fee '+f(pool.fee_on_input)+' · output fee '+f(pool.fee_on_output));
+      }
+      if(pool.eligible){
+       add(box,'p','Modeled buy / sell '+both(pool.buy_bps,pool.sell_bps)+' · Published Soroswap pair match');
+       add(box,'small','Pair WASM SHA-256 '+pool.wasm_hash);
+      }else add(box,'small','Excluded · '+pool.reason.replaceAll('_',' '));
+    }
+    if(r.gaps?.length)add(e,'small',r.gaps.map(x=>x.replaceAll('_',' ')).join(' · '));
+    if(!r.soroban.length)add(e,'p','No matched Soroban reserve snapshot in this comparison.');
+    add(e,'small','Only Soroswap pairs matching the published Mainnet binary can compete. Three pairs are checked. Aquarius fee conventions are illustrative and excluded. Trading costs exclude network fees.');
+  };
+ }
+ add(root,'div',null,'detail').id='venue-detail';
+ const first=v.rows.findIndex(r=>r.review_deposit);
+ root.querySelectorAll('button')[Math.max(first,0)].click();
+}
 function rows(){
  const root=$('rows');root.replaceChildren();
  const heads=['Market','Before','After','USDC allocated','Result'];
@@ -172,7 +331,7 @@ function render(){
   add(line,'strong',v+'/'+count);
  }
  $('asof').textContent=(archived?'Archive':'Recorded')+' · '+time(scan.frame.observed_ms);
- map();insights();rows();
+ map();insights();rows();venueReview();treasury();
 }
 function clearResults(){
  scan=plan=report=focus=null;
@@ -183,7 +342,7 @@ function clearResults(){
 }
 function lock(on){
  busy=on;for(const el of [...$('controls').elements,$('refresh'),$('fallback'),$('period')])el.disabled=on;
- $('all').disabled=on;settings();
+ $('all').disabled=$('save-plan').disabled=on;settings();
  $('test').disabled=on||!scan||dirty;
 }
 async function run(auto=false){
@@ -212,6 +371,7 @@ async function run(auto=false){
   else if(here.hash.startsWith('#issuer='))here.hash='';
   history.replaceState(null,'',here);
   render();
+  if(location.hash==='#treasury'&&!auto)$('treasury').scrollIntoView();
   $('state').textContent=(archived?'Archived example':'Stellar Mainnet · recorded')+' · '+time(scan.frame.observed_ms);
   $('state').className=archived?'':'ok';$('message').textContent='';
   $('fallback').hidden=archived;$('period').hidden=archived;
@@ -236,9 +396,10 @@ async function compare(){
   if(n<desired)add(m,'p','Incomplete history. '+(desired-n)+' intervals lack eligible endpoints. Counts below cover available hours only.','miss');
   if(n){
    add(m,'p',time(d.windows[0].entry)+' to '+time(d.windows[n-1].exit)+' · '+n*d.pairs.length+' market tests.');
+   impact(m,d.summary[0].impact,true);
    const heads=['Allocation','Pass rate','Atlas matched','Hours','Atlas W / T / L','Volume · h','Avg spend','Off target'];
    tableRow(m,heads);
-   const names={depthatlas:'DepthAtlas',equal:'Equal split',tvl:'Pool value',volume:'Volume',nearest:'Nearest three',buffered:'Buffered'};
+   const names={depthatlas:'DepthAtlas',equal:'Equal split',tvl:'Pool value',volume:'Volume',nearest:'Nearest three',buffered:'Buffered',unfunded:'No funding'};
    d.summary.forEach((r,i)=>tableRow(m,heads,[names[r.method],...(!r.windows?['No data','—','0','—','—','—','—']:[pct(r.pass_pct),pct(r.matched_pct),r.windows,i?[r.wins,r.ties,r.losses].join(' / '):'—',pct(r.volume_coverage_pct)+' · '+r.volume_hours,money(r.mean_spend_usdc),money(r.mean_off_target_usdc)])]));
    add(m,'p','Atlas matched uses the same hours as each baseline. W / T / L counts wins, ties and losses by passing markets. Volume shows coverage and complete hours. Spend and off-target capital are averages in USDC.');
   }
@@ -262,7 +423,8 @@ for(const opt of $('exit').options){opt.value=opt.text;opt.text+='%';}
 // Page navigation may change only the fragment, leaving the previous replay in memory.
 window.addEventListener('hashchange',e=>{
  const id=url=>new URLSearchParams(new URL(url).hash.slice(1)).get('issuer');
- if(id(e.oldURL)!==id(e.newURL))location.reload();
+ if(id(e.newURL)&&id(e.oldURL)!==id(e.newURL))location.reload();
+ else if(focus&&id(e.oldURL)&&!id(e.newURL))history.replaceState(null,'','#issuer='+encodeURIComponent(focus.id));
 });
 const linked=new URLSearchParams(location.hash.slice(1)).get('issuer');
 if(linked&&/^(native|[a-zA-Z0-9]{1,12}:G[A-Z2-7]{55})$/.test(linked))$('issuer').add(new Option('Linked issuer',linked,true,true));

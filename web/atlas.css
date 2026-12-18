@@ -13,3 +13,18 @@
 #controls>*{min-width:0}#controls [hidden]{display:none}
 @media(min-width:781px){#metrics .table{grid-template-columns:1.2fr .82fr .95fr .6fr 1fr 1.25fr 1fr 1fr;padding:14px 8px;gap:6px;font-size:clamp(12px,1.2vw,14px);overflow-wrap:anywhere}}
 @media(max-width:780px){.scope-tools label,.scope-tools small{min-width:100%}#insight .stats strong{font-size:19px}#controls button,#controls select{font-size:13px;padding:12px 5px}.stats strong,.table span{overflow-wrap:anywhere}}
+
+#treasury,#venue-review{margin:40px 0;scroll-margin-top:20px}
+.jump{margin:16px 0 0;font-size:14px;font-weight:600}
+.impact,.vault,.detail{margin:22px 0;padding:20px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.impact .stats{border:none;padding:16px 0 6px}.impact .stats div{padding:0 14px}
+.impact .stats strong{font-size:21px}#insight .impact h3{margin-top:0}
+#queue{margin:28px 0}.decision{display:grid;grid-template-columns:1fr 1fr 1.5fr 2fr;gap:10px;align-items:center;border-top:1px solid var(--line);padding:14px 4px;font-size:14px}
+#venue-review h3{margin:14px 0}#venue-review .table{grid-template-columns:1.2fr 1.2fr 1.2fr 1fr 1fr}
+.detail{overflow-wrap:anywhere}.detail small,.venue-pool{display:block;margin-top:12px}.detail p,.vault p{margin:8px 0}
+.venue-pool,.vault article{padding:14px;background:#f3f6fc;border-radius:10px;overflow-wrap:anywhere}
+.vault .actions{align-items:end;margin-top:12px}.vault label{flex:1;min-width:160px;max-width:360px}
+#saved-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:12px}
+#saved-list details{margin:10px 0;padding:4px;font-size:13px}
+@media(max-width:1000px){.decision{grid-template-columns:1fr 1fr}#venue-review .table{font-size:12px;gap:6px}}
+@media(max-width:780px){#venue-review .table{grid-template-columns:1fr 1fr;font-size:14px}.decision span,.decision strong{overflow-wrap:anywhere}.impact,.vault,.detail{padding:13px}.impact .stats div{padding:0 6px}.impact .stats strong{font-size:18px}.jump{gap:10px}.vault .actions{flex-wrap:wrap}}

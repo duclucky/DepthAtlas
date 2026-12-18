@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/atlas.css"><script defer src="/atlas.js"></script><script defer src="/brief.js"></script></head>
 <body><header><div class="wrap nav">
 <a class="brand" href="/atlas"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 4h12a16 16 0 0 1 0 32H5V4ZM11 10h6a10 10 0 0 1 0 20h-6V10ZM17 16a4 4 0 0 1 0 8Z"/></svg>DepthAtlas</a>
-<nav><a href="/atlas#plan">Allocation</a><a href="/performance">Performance</a><a href="/demo#play">90s demo</a></nav>
+<nav><a href="/atlas#plan">Allocation</a><a href="#treasury">Treasury</a><a href="/performance">Performance</a><a href="/demo#play">90s demo</a></nav>
 <a class="desk" href="/workspace#decisions">Workspace ↗</a></div></header>
 <main class="wrap">
 <div class="status"><span id="state" role="status">Checking Stellar Mainnet…</span><div><button id="refresh">Refresh</button> <button id="fallback" hidden>Use archive</button></div></div>
@@ -34,9 +34,17 @@
 <button class="primary" id="run" type="submit">Run scenario →</button></form>
 <p id="message" role="status"></p>
 <div id="result" hidden><p id="identity"></p><div class="compare"><div><h3 id="takeaway"></h3><p id="reason"></p></div><div id="meters"></div></div>
-<div id="insight"></div><div class="heading"><h3>Market breakdown</h3><div class="actions"><button id="all">All markets</button><button id="plan-json">Plan JSON ↓</button><button id="pdf" class="desk">Download PDF ↓</button></div></div>
+<div class="actions jump"><a href="#treasury">Compare policies ↓</a><a href="#venue-review">Check venues ↓</a><a href="#performance">Replay ↓</a></div>
+<div id="insight"></div>
+<section id="treasury"><div class="kicker">ISSUER WORKSPACE</div>
+<div class="heading"><h2>Treasury decisions</h2><button class="desk" id="proposal">Treasury PDF ↓</button></div>
+<div id="strategies"></div><div id="queue"></div>
+<details class="vault" open><summary>Saved scenarios</summary>
+<div class="actions"><label>Scenario name<input id="scenario-name" placeholder="e.g. Weekly review" maxlength="48"></label><button id="save-plan">Save scenario</button></div>
+<p class="hint" id="saved-note" role="status">Up to 12 snapshots in this browser. Reopen to recalculate with matched settings.</p>
+<div id="saved-list"></div></details></section><div class="heading"><h3>Market breakdown</h3><div class="actions"><button id="all">All markets</button><button id="plan-json">Plan JSON ↓</button><button id="pdf" class="desk">Download PDF ↓</button></div></div>
 <div id="rows"></div><p class="hint">Select a market for its rationale, pool and ledger. Costs are modeled for both directions. USDC* has a different issuer from Circle USDC.</p>
-<div id="evidence"></div>
+<div id="evidence"></div><section id="venue-review"></section>
 </div></section>
 <section id="performance"><div class="kicker">02 &nbsp;/&nbsp; PERFORMANCE &amp; METHODOLOGY</div>
 <div class="heading"><h2>Test the plan over time</h2><a href="/performance">Open performance ↗</a></div>
@@ -46,7 +54,7 @@
 <details><summary>How the model works</summary><p>We mark assets in Circle USDC using Stellar native liquidity pools. Capital efficiency buys the most recoveries with the fewest of 90 budget slices. Max coverage uses spare slices to improve the tightest funded margins. Resilience combines ±20% price stress with the largest witnessed hourly depth drop in up to six hours, then adds one spare slice per recovery when feasible. Replay scores the next reserves without repeating those extra shocks. A market passes when the modeled cost for the trade stays within the limit in both directions.</p>
 <p>The withdrawal removes existing reserves. The proposed liquidity is hypothetical. At the next observation we carry the proposed position forward using the changed reserve ratio. We skip missing hourly endpoints. Volume weights use up to six hours of prior observations and require at least one reported trade interval per pair. Compare each baseline with DepthAtlas on its own matched hours. Wins count hours with more passing markets. Ties and losses are shown separately.</p>
 <p>Demand scores each market by 80% observed volume share and 20% active interval share, discounted below 12 reported five-minute intervals. The turnover floor compares six-hour volume with the first passing deposit. A priority market overrides missing demand or the floor if affordable. Demand coverage counts observed volume in passing markets on complete hours only. It does not measure executed volume.</p>
-<p>Nearest three splits equally among up to three failing markets closest to the limit. Buffered adds one spare slice per recovery to capital efficiency when possible. Off-target capital counts simulated deposits in markets missing the limit, not a trading loss.</p><p>Native pools only. The model excludes order books, split routes, Soroban pool fees, arbitrage, fees earned and execution. Reports describe short historical simulations, with no guarantee of future performance.</p></details>
+<p>Nearest three splits equally among up to three failing markets closest to the limit. Buffered adds one spare slice per recovery to capital efficiency when possible. Off-target capital counts simulated deposits in markets missing the limit, not a trading loss.</p><p>Funding and historical replay use native pools only. Venue review compares current SDEX depth separately. The model excludes order books, split routes, Soroban pool fees, arbitrage, fees earned and execution. Reports describe short historical simulations, with no guarantee of future performance.</p></details>
 </section>
 <section class="roles"><article><h3>Token issuers</h3><p>Select your asset on the map to reallocate the full budget and replay just its native markets.</p><a href="/workspace#decisions">Open protocol desk ↗</a></article>
 <article><h3>DeFi protocols</h3><p>Simulate a pool outage and inspect how it changes alternative paths to USDC.</p><a href="/workspace#decisions">Explore stress tests ↗</a></article>

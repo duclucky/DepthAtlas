@@ -50,6 +50,39 @@ Alongside equal, pool value and volume weights, **Nearest three** divides the ca
 
 For reproducibility, export the plan and the historical comparison separately. The JSON includes the parameters, asset identifier, observation time, market keys and report hash. The Rust routes select the new model with `allocator=v2` in the JSON body of `POST /api/scanner` and `POST /api/performance`. Replay requires the same observation timestamp. A change of recording slot requires a refresh. The original research workspace, guided demo and dated competition files retain their earlier methodology.
 
+## Measuring the value of new capital
+
+Open **Treasury decisions** after running a scenario. Choose a policy to apply it. Each row uses the same market scope and budget. Nominal and stress columns show the same two tests for every policy. Stress combines the selected withdrawal, the worst observed hourly depth drop in the lookback and price moves of ±20%. Volume in this table uses nominal costs. Demand defaults to a 1% floor and no priority unless you selected custom demand settings.
+
+**No funding** is an explicit zero-deposit strategy. Each historical comparison matches its own eligible hours with that baseline. One pass represents one market meeting the cost ceiling in both directions at one observation.
+
+| Measure | Meaning |
+| --- | --- |
+| Extra passes | Passing checks above the unfunded count |
+| Volume gain | Additional observed volume in passing markets divided by total observed volume, in percentage points, on complete samples only |
+| Capital saved vs equal | Mean difference in simulated deposits compared with an equal split |
+| Capital per extra pass | Sum of hourly deployed amounts divided by additional passes. Undefined without additional passes |
+| Modeled cost reduction | Unfunded cost minus funded cost for one independent buy and sell per market at the chosen size and nominal prices. Historical reports show the mean per tested hour |
+| Savings per 1,000 USDC | Total modeled cost reduction scaled to 1,000 USDC of simulated deposits |
+
+The cost probes are hypothetical. No compounding, fee income or executed volume is assumed. [Horizon trade aggregations](https://developers.stellar.org/docs/data/apis/horizon/api-reference/list-trade-aggregations) measure activity for an asset pair. Activity cannot be attributed to a particular pool from these bars. For the archived default scenario, 71 passing checks versus 36 unfunded means 35 additional passes.
+
+## Comparing venues before a deposit
+
+**Check venues** compares the unfunded native pool with alternatives using the same two trade sizes and native reference price. It selects a single venue for each direction, floors adverse costs at zero and requires a complete quote. Only the native pool is shocked. Review capital counts funded markets once where the native quote misses the nominal limit and the alternative combination passes. It flags deposits for review without changing the native plan or adding the saving to the impact estimate. No split or multi-hop routing, execution or network fees are modeled.
+
+- **Stellar order book.** A separate Rust collector reads up to 50 [Horizon levels](https://developers.stellar.org/docs/data/apis/horizon/api-reference/aggregations/order-books/object) per side every five minutes. The reader checks the asset and issuer, ledger bounds, hash, level order, amount units and the exact recording slot. It rejects skew over 120 seconds or 30 ledgers relative to the native source. Orders can disappear. A missing side never fills a trade. The local archive contains no matched order books.
+- **Soroswap.** The three configured factory lookups cover XLM/USDC, XLM/AQUA and AQUA/USDC. A pair can compete only after token, factory, reserve and live contract checks and a match to the [published Mainnet pair hash](https://github.com/soroswap/core/blob/2adfed2e30cdc37a9d783509be3f89c84b7a1186/public/mainnet.contracts.json). The published optimized pair artifact hashes to `18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e`. Following the [pair](https://github.com/soroswap/core/blob/2adfed2e30cdc37a9d783509be3f89c84b7a1186/contracts/pair/src/lib.rs) and [quote library](https://github.com/soroswap/core/blob/2adfed2e30cdc37a9d783509be3f89c84b7a1186/contracts/library/src/quotes.rs), the model rounds the 30 bps input fee up to a stroop and constant-product output down. This is a published binary match and a modeled quote. No independent source rebuild or contract invocation is claimed.
+- **Aquarius.** The recorder checks on-chain token order, reserves, decimals and fee against the catalog. Constant-product examples display two fee conventions. The active fee side and stable curve remain unverified. Neither enters the winning quote. The first catalog page and configured factory mappings are partial venue coverage.
+
+The venue panel is a current observation, separate from historical scoring. Missing book data stays missing. Network observations are not atomic. The Rust collector writes only a three-slot rotating cache with atomic file replacement. Hosted analysis reads it through a read-only mount.
+
+## Reviewing a treasury decision
+
+**Saved scenarios** stores up to 12 snapshots locally in the current browser. Reopen one to apply its scope, settings and data source. Changes in cost, coverage and deposit size are shown only for matching inputs and markets. Saved snapshots are editable browser data and are not authenticated reports. The review queue compares adjacent hourly native observations. A new breach takes precedence over a depth drop of at least 5%, then a nominal unfunded cost increase of at least 10 bps. Missing endpoints display no comparison. Flags are computed on refresh. No notifications are sent.
+
+Download the **Treasury PDF** for the four-policy comparison, review queue and incremental benefit. The **Plan JSON** includes the input parameters, individual quotes, excluded venues, evidence identifiers and alert values. **Export JSON** under Performance contains the hourly counterfactuals and strategy summaries. The original guided tour and competition evidence remain fixed historical examples.
+
 ## What the model found
 
 On **18 December 2026 at 06:30 UTC**, the recorded scenario above put **6 of 9 markets** within the cost limit using 72,222.22 USDC of modeled deposits. Equal funding covered **3 of 9**. For AQUA / USDC, the modeled cost went from 1.75% before funding to 1.10% with equal funding and 0.98% with targeted funding.
@@ -73,7 +106,7 @@ Two of 24 requested hours lacked eligible endpoints. The volume comparison requi
 - **Allocate.** The planner divides a cap into 90 slices. For each market it finds the smallest proportional deposit on that grid that satisfies the cost limit. The default capital efficiency policy funds the least expensive recoveries first and leaves unused capital when the next recovery exceeds the remaining budget.
 - **Replay.** The engine chooses allocations from earlier observations and carries the modeled position forward using the changed reserve ratio. It skips missing hourly endpoints and evaluates each alternative on matched hours.
 
-The native-pool comparison excludes order books, split routes and Soroban pools. It assumes both assets are available for a proportional deposit. Acquisition costs, earned fees, arbitrage and realized execution are outside the simulation. DepthAtlas has no wallet connection, signer or transaction submission endpoint.
+The native funding replay excludes order books, split routes and Soroban pools. The separate venue review checks alternatives at the current observation. It assumes both assets are available for a proportional deposit. Acquisition costs, earned fees, arbitrage and realized execution are outside the simulation. DepthAtlas has no wallet connection, signer or transaction submission endpoint.
 
 ## Stellar evidence
 
@@ -107,6 +140,8 @@ With the local server running on its default port, run the integration checks in
 node native/tour_test.cjs
 node native/workspace_test.cjs
 ```
+
+The optional `node native/atlas_test.cjs 8788` browser suite requires Puppeteer and Edge. Set `EDGE_EXE` to your browser executable outside Windows. It uses an isolated browser profile to check issuer scope, local scenario storage, venue review, mobile widths, PDF generation and the replay.
 
 ## Source map
 

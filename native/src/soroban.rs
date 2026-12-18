@@ -292,6 +292,13 @@ struct Candidate {
 impl Candidate {
     fn pool(&self, v: &S, seq: i64) -> Res<V> {
         let fields = storage(v)?;
+        let wasm = match v {
+            S::ContractInstance(instance) => match &instance.executable {
+                x::ContractExecutable::Wasm(h) => Some(hex::encode(h.0)),
+                _ => None,
+            },
+            _ => None,
+        };
         let get = |s: &str| fields.get(s).copied().ok_or("FIELD");
         let (tokens, reserves) = if let Some(fee) = self.fee {
             check(address(get("Router")?)? == ROUTER)?;
@@ -328,7 +335,7 @@ impl Candidate {
             );
         }
         Ok(
-            json!({"id":self.id,"ledger":seq,"venue":if self.fee.is_some(){"aquarius"}else{"soroswap"},"stable":self.stable,"fee":self.fee,"amounts":amounts}),
+            json!({"id":self.id,"ledger":seq,"wasm_hash":wasm,"venue":if self.fee.is_some(){"aquarius"}else{"soroswap"},"stable":self.stable,"fee":self.fee,"amounts":amounts}),
         )
     }
 }
