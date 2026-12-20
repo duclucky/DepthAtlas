@@ -171,6 +171,47 @@ fn matched_quotes_reject_gaps_and_do_not_replan_at_exit() {
         }
         Some((book, json!({"slot":s,"network":recorder::NETWORK})))
     };
+    // Synthetic clocks, only one possible match per horizon. Neither a missing
+    // endpoint nor a modified book may enter any policy's denominator.
+    for h in [1usize, 6, 24] {
+        let mut anchors = vec![V::Null; 79];
+        let mut volumes = vec![V::Null; 79];
+        for (t, source_slot) in [(78 - h, 11), (78, 12)] {
+            let mut frame = data["frames"][source_slot].clone();
+            let timestamp = start - (78 - t) as i64 * 3600000;
+            frame["proof"]["started_ms"] = timestamp.into();
+            frame["proof"]["observed_ms"] = (timestamp + 18000).into();
+            for k in KEYS {
+                frame["proof"]["sources"][k]["observed_ms"] = (timestamp + 15000).into();
+            }
+            anchors[t] = frame;
+            volumes[t] = data["volumes"][source_slot].clone();
+        }
+        let series = json!({"frames":anchors,"volumes":volumes});
+        let report = run(&series, &policy, h, &books);
+        assert_eq!(report["eligible"], 1);
+        assert_eq!(report["checks"], 9);
+        assert_eq!(arr(&report["missing_end_slots"]).len(), 11);
+        let w = &report["windows"][0];
+        assert_eq!(
+            w["end_slot"].as_i64().unwrap() - w["start_slot"].as_i64().unwrap(),
+            h as i64 * 3600000
+        );
+        assert_eq!(w["results"].as_object().unwrap().len(), 5);
+        for (method, r) in w["results"].as_object().unwrap() {
+            assert_eq!(arr(&r["rows"]).len(), 9);
+            assert_eq!(report["methods"][method]["passed"], r["covered"]);
+        }
+        let bad = run(&series, &policy, h, |s| {
+            let (mut book, c) = books(s)?;
+            if s == start {
+                book["rows"][KEYS[5]]["source"]["ledger"] = 101.into();
+            }
+            Some((book, c))
+        });
+        assert_eq!(bad["eligible"], 0);
+        assert!(bad["methods"]["route"]["mean_usdc"].is_null());
+    }
     let original = evaluate(&data, 11, 1, &policy, &books).unwrap();
     assert_eq!(
         original["results"]["route"]["spent_usdc"],

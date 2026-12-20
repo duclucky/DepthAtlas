@@ -2,9 +2,23 @@
 
 **Which Stellar pools should receive liquidity first?** DepthAtlas helps token issuers, protocol teams and treasury reviewers test how many markets a limited budget can bring below a trading cost threshold.
 
-[Open DepthAtlas](https://depthatlas.xyz/) · [90-second guided demo](https://depthatlas.xyz/demo#play) · [Paths and asset risk](https://depthatlas.xyz/atlas#paths) · [Issuer launch lab](https://depthatlas.xyz/atlas#launch) · [Compare strategies](https://depthatlas.xyz/performance) · [Two-page brief](submission/Full-Orbit/DepthAtlas-Judge-Brief.pdf)
+[Open DepthAtlas](https://depthatlas.xyz/) · [90-second guided demo](https://depthatlas.xyz/demo#play) · [Paths and asset risk](https://depthatlas.xyz/atlas#paths) · [Issuer launch lab](https://depthatlas.xyz/atlas#launch) · [Compare strategies](https://depthatlas.xyz/performance) · [Two-page brief](submission/Full-Orbit/DepthAtlas-Judge-Brief.pdf) · [Watch the recorded walkthrough (2:05)](https://github.com/duclucky/DepthAtlas/raw/refs/heads/main/submission/Full-Orbit/DepthAtlas-2026-12-21.mp4) · [English subtitles](submission/Full-Orbit/DepthAtlas-2026-12-21.en.srt)
 
 ![DepthAtlas showing nine Stellar markets and their exposure to a simulated liquidity withdrawal](submission/Full-Orbit/application/Video-cover.png)
+
+## When is zero funding a useful answer?
+
+[Compare three complete reports](submission/Full-Orbit/evidence/policy-comparison.json) from the same 20 December 2026 23:45 UTC observation. Each uses a 100,000 USDC cap, 100 USDC trade, 100 bps limit and a 50% native withdrawal. Five of nine markets pass without new capital. These are independent simulations.
+
+| Route objective | Proposed USDC | Passing pairs | Direct native stress passes | Added volume coverage |
+| --- | ---: | ---: | ---: | ---: |
+| Capital efficiency | 85,555.56 | 8 | 3 | 0.06092 pp |
+| Market impact | 0.00 | 5 | 3 | 0.00000 pp |
+| Resilience | 85,555.56 | 6 | 6 | 0.04921 pp |
+
+The three extra markets under capital efficiency accounted for 116.38 USDC out of 191,034.44 USDC in reported six-hour activity. With no priority override, none of the candidate recoveries met the 1% turnover floor. Market impact therefore kept all capital idle. Resilience chose a different set of deposits to withstand the disappearance of external venues. The table measures the change in the share of activity covered, in percentage points. It cannot predict new demand.
+
+At 23:45 the capital plan included AQUA / LSP and left AQUA / BLND unresolved. The earlier 23:25 example below chose the opposite pair. Both policies used the same scenario settings. Quotes and reserve marks can change which deposit fits the budget. These are two decisions on different recordings, separate from a walk-forward test of a fixed plan.
 
 ## Test a route before funding it
 
@@ -215,7 +229,7 @@ node --test tests/mainnet_web.cjs
 node submission/Full-Orbit/evidence/check.cjs
 ```
 
-The evidence checker recounts 4,536 strategy-market observations across six scenarios and checks nine pool identities. It verifies arithmetic and matching in the saved exports. It does not independently reprice historical reserves.
+The evidence checker verifies the route export and three policy hashes, reconciles deposits at seven decimal places, and recomputes the change in activity coverage. It also recounts 4,536 strategy-market observations across six scenarios and checks nine pool identities. It verifies arithmetic and matching in the saved exports. It does not independently reprice historical reserves.
 
 With the local server running on its default port, run the integration checks in a second terminal.
 

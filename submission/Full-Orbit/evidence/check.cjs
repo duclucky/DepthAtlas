@@ -72,3 +72,73 @@ for(const x of refs){
  for(const c of s.fire_drill.cases)assert.equal(c.rows.find(y=>y.pair_id===x.pair_id).pool_id,x.id);
 }
 console.log('PASS',refs.length,'Horizon pool and asset identities.');
+
+// The tour's final chapter uses a separate, real, dated Mainnet export.
+const snapshot=load('route-snapshot');
+const example=snapshot.venue_review.paths.allocation;
+assert.equal(snapshot.execution_authorized,false);
+assert.equal(snapshot.network,'MAINNET');
+assert.equal(snapshot.frame.observed_ms,1797809116397);
+assert.equal(snapshot.venue_review.bell.ledger,66103545);
+assert.equal(snapshot.params.exit_pct,50);
+assert.equal(snapshot.params.budget_usdc,'100000');
+assert.equal(snapshot.params.trade_usdc,'100');
+assert.equal(snapshot.params.target_bps,'100');
+sameMarkets(example.rows);
+const asStroops=v=>{assert.match(v,/^\d+\.\d{7}$/);return BigInt(v.replace('.',''))};
+let total=0n;
+for(const row of example.rows){
+ total+=asStroops(row.allocated_usdc);
+ assert.equal(row.passes,row.buy.passes&&row.sell.passes);
+ for(const side of [row.buy,row.sell]){
+  assert(side.legs.length>=1&&side.legs.length<=3);
+  assert.equal(side.passes,Number(side.cost_bps)<=100);
+  for(let i=1;i<side.legs.length;i++){
+   assert.equal(side.legs[i-1].to,side.legs[i].from);
+   assert.equal(side.legs[i-1].out,side.legs[i].in);
+  }
+  assert.equal(side.legs.at(-1).out,side.output);
+ }
+}
+assert.equal(example.before,example.rows.filter(r=>r.prior).length);
+assert.equal(example.after,example.rows.filter(r=>r.passes).length);
+assert.equal(example.before,5);assert.equal(example.after,8);
+// Native deposits are marked at full precision. fixed() truncates each positive
+// mark, their sum, and the reserve separately. Pin this recording's residuals.
+assert.equal(example.rows.filter(r=>r.units>0).length,3);
+assert.equal(total,855555555548n);
+assert.equal(asStroops(example.spent_usdc)-total,2n);
+assert.equal(1000000000000n-asStroops(example.spent_usdc)-asStroops(example.unused_usdc),1n);
+const covered=example.rows.find(r=>r.pair_id==='aqua-usdc');
+assert(covered.prior&&covered.passes&&asStroops(covered.allocated_usdc)===0n);
+assert.match(covered.buy.legs[0].venue,/^Aquarius /);
+assert.match(covered.sell.legs[0].venue,/70% \+ Native 30%/);
+assert.equal(covered.sell.legs[1].venue,'SDEX');
+assert.equal(covered.sell.legs[1].from,'native');
+console.log('PASS 9 route markets, 18 directional quotes, bridge continuity and 7-place budget reconciliation');
+
+// Same-capture comparison. Recompute demand coverage from the individual rows.
+const policies=load('policy-comparison');
+const crypto=require('node:crypto');
+for(const {report_id,...body} of [snapshot,...policies]){
+ assert.equal(crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex'),report_id);
+}
+assert.deepEqual(policies.map(x=>x.params.objective),['capital','demand','robust']);
+for(const [i,report] of policies.entries()){
+ const proposal=report.proposal,plan=report.venue_review.paths.allocation;
+ assert.equal(report.execution_authorized,false);assert.equal(proposal.execution_authorized,false);
+ assert.equal(report.frame.observed_ms,1797810316525);
+ assert.equal(report.venue_review.bell.ledger,66103785);
+ assert.deepEqual(report.venue_review.rows.map(r=>r.book.sha256),policies[0].venue_review.rows.map(r=>r.book.sha256));
+ for(const field of ['activity','registry'])assert.deepEqual(report.venue_review[field],policies[0].venue_review[field]);
+ assert.equal(plan.before,5);assert.equal(plan.after,[8,5,6][i]);
+ assert.equal(plan.after,plan.rows.filter(r=>r.passes).length);
+ assert.equal(proposal.stress_fallback,[3,3,6][i]);
+ assert.equal(proposal.stress_fallback,plan.rows.filter(r=>r.stress_fallback).length);
+ const amounts=new Map(report.plan.rows.map(r=>[r.pair_id,asStroops(r.volume_usdc)]));
+ const volume=state=>plan.rows.filter(r=>state==null||r[state]).reduce((s,r)=>s+amounts.get(r.pair_id),0n);
+ const gain=100*Number(volume('passes')-volume('prior'))/Number(volume(null));
+ assert(Math.abs(gain-Number(proposal.volume_gain_pp))<1e-7);
+ assert.equal(plan.spent_usdc,['85555.5555550','0.0000000','85555.5555554'][i]);
+}
+console.log('PASS report hashes and three same-frame policies, funding, stress and volume coverage');

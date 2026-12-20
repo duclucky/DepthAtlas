@@ -1,5 +1,15 @@
 # Evidence guide
 
+## December 21 walkthrough
+
+**OBSERVED** · [The two-minute walkthrough](../DepthAtlas-2026-12-21.mp4) contains two Chrome tab screencasts from the hosted Rust app with synthetic English narration and selectable [subtitles](../DepthAtlas-2026-12-21.en.srt). The first 90 seconds show the interactive archive with five chapters. The last 35 seconds show the live proposal, the review trigger, PDF download and the first-hour replay in its initial waiting state. The stream was captured at 1600 by 900 and encoded at 1920 by 1080, 30 frames per second. Only the application tab was recorded. The original December 18 video and its numbers remain separate.
+
+**OBSERVED** · The final tour chapter uses [route-snapshot.json](route-snapshot.json), recorded at 23:25 UTC on 20 December. The first four chapters and this separate market observation have different clocks. The live portion uses the 23:40 UTC capture. [policy-comparison.json](policy-comparison.json) contains three later reports at 23:45 UTC for the same scenario, with matching books, registry and events across objectives. Run `node submission/Full-Orbit/evidence/check.cjs` from the project root. The script recomputes exported hashes and checks quote legs, selection, volumes and totals. In the tour export the three displayed deposit marks add up to 0.0000002 USDC less than their aggregate. Displayed spend and reserve add up to 0.0000001 USDC less than the cap. Each value is independently truncated at seven decimals.
+
+**ASSUMED** · The simulations price both directions independently. The reported activity includes trading on a pair and may span multiple venues. It cannot demonstrate willingness to pay, adoption or new orders created by funding. No participant responses were collected.
+
+## December 18 recording
+
 **OBSERVED** · Browser recording on 18 December 2026 at 06:33 UTC. Recorded Mainnet frame at 06:30:16.590 UTC. Last eligible check at the same endpoint. The earliest eligible entry was 17 December at 08:30:27 UTC.
 
 ## Verify locally
