@@ -54,7 +54,13 @@ const read=async path=>(await fetch(root+path)).json();
    check.equal(out.children.at(-1).textContent,'Export analysis · JSON');
    out.children.at(-1).click();
    const raw=await blobs.at(-1).text();
-   check.equal(JSON.parse(raw).execution_authorized,false);
+   const exported=JSON.parse(raw);
+   check.equal(exported.execution_authorized,false);
+   if(k==='benchmark'&&exported.windows.length===0){
+    check.match(textOf(out),/No comparison is available/);
+    check.ok(exported.coverage.missing_anchors>0);
+    check.ok(exported.summary.every(row=>row.windows===0));
+   }
  }
 
  check.equal(status.product,'DepthAtlas');

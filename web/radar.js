@@ -267,7 +267,12 @@ const radar=(()=>{
           drawPlan(out,d,n,r);
           exportAnalysis(out,d,live);return;
         }
-        if(!d.windows.length){out.append(node('p','No consecutive hourly anchors yet.'));return;}
+        if(!d.windows.length){
+          out.append(node('p','No consecutive hourly observations in the last 12 hours. No comparison is available. The export contains the available observations and gaps.','rd-note'));
+          const more=node('a','Check a longer period in Performance ↗');
+          more.href='/performance';out.append(more);
+          exportAnalysis(out,d,live);return;
+        }
         showComparison(out,d.summary);
         out.append(node('h3','Window results · passing markets out of nine'));
         for(const w of d.windows){
