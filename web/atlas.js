@@ -271,11 +271,11 @@ function venueReview(){
       if(pool.eligible){
        add(box,'p','Modeled buy / sell '+both(pool.buy_bps,pool.sell_bps)+' · Published Soroswap pair match');
        add(box,'small','Pair WASM SHA-256 '+pool.wasm_hash);
-      }else add(box,'small','Excluded · '+pool.reason.replaceAll('_',' '));
+      }else add(box,'small',r.routes?.aqua_checks?.[pool.id]?'Shown in Paths · four matching Aquarius probes':'Excluded · '+pool.reason.replaceAll('_',' '));
     }
     if(r.gaps?.length)add(e,'small',r.gaps.map(x=>x.replaceAll('_',' ')).join(' · '));
     if(!r.soroban.length)add(e,'p','No matched Soroban reserve snapshot in this comparison.');
-    add(e,'small','Only Soroswap pairs matching the published Mainnet binary can compete. Three pairs are checked. Aquarius fee conventions are illustrative and excluded. Trading costs exclude network fees.');
+    add(e,'small','This single-venue panel uses SDEX and eligible Soroswap pairs. Nine factory pairs are checked in new recordings. See Paths for independently checked Aquarius pools. Network fees excluded.');
   };
  }
  add(root,'div',null,'detail').id='venue-detail';
@@ -311,6 +311,113 @@ function rows(){
  }
  root.querySelector('button').click();
 }
+function shortAsset(id){
+ if(id==='native')return 'XLM';
+ const [code,issuer]=id.split(':');
+ return asset({code,issuer});
+}
+function intelligence(){
+ const root=$('paths'),v=scan.venue_review,p=v.paths,risk=v.risk;
+ root.replaceChildren();
+ add(root,'div','ROUTING  /  BEFORE FUNDING','kicker');
+ add(root,'h3','Which deposits deserve another look?');
+ add(root,'p',p.buy_pass+' of '+v.rows.length+' buys and '+p.sell_pass+' sells clear the limit. Review '+money(p.review_usdc)+' USDC where paths clear both sides and the direct native pool falls short.');
+ add(root,'p','Up to three hops, two sources per hop in 10% increments. Every native pool loses '+config.exit_pct+'%. Other sources stay fixed. Each direction is independent. This estimate does not reduce your allocation.','hint');
+ const heads=['Market','Direct sources','Buy cost','Sell cost','Review · USDC'];
+ tableRow(root,heads);
+ for(const row of v.rows){
+  const r=row.routes,m=market(row.pair_id);
+  const cost=d=>d?percent(d.cost_bps)+(d.passes?' ✓':''):'Unavailable';
+  const line=tableRow(root,heads,[label(m),[...new Set(r.sources)].map(s=>r.sources.filter(t=>t===s).length>1?s+' ×'+r.sources.filter(t=>t===s).length:s).join(' · '),cost(r.buy),cost(r.sell),money(r.review_usdc)],true);
+  line.onclick=()=>{
+   for(const b of root.querySelectorAll('button'))b.classList.toggle('selected',b===line);
+   const box=$('route-card');box.replaceChildren();
+   add(box,'strong',label(m)+' · '+money(config.trade_usdc)+' USDC per direction');
+   if(r.axis)add(box,'p','AXIS · ledger '+r.axis.ledger+' · '+time(r.axis.at)+' · aggregated book, before settlement costs','hint');
+   for(const [pool,c] of Object.entries(r.aqua_checks||{}))add(box,'p','Aquarius · '+pool+' · '+c.samples.length+' matching swap probes · ledger '+c.ledger,'hint');
+   for(const k of ['buy','sell']){
+    const side=k==='buy'?'Buy':'Sell',h=r.horizon?.[k];
+    add(box,'p',side+' · '+(r[k]?.legs.map(l=>l.in+' '+shortAsset(l.from)+' → '+l.out+' '+shortAsset(l.to)+' via '+l.venue.replace(/C[A-Z2-7]{55}/g,id=>id.slice(0,6)+'…'+id.slice(-5))).join('   /   ')||'No complete path'));
+    if(h){
+     const via=h.via.length?' via '+h.via.map(shortAsset).join(' → '):' direct';
+     const link=add(box,'a','Horizon · 100 '+asset(k==='buy'?m.quote:m.base)+' → '+h.output+' '+asset(k==='buy'?m.base:m.quote)+via+' · ledger '+h.ledger+' ↗');
+     link.href=h.url;link.rel='noopener noreferrer';link.target='_blank';
+    }else add(box,'small','No matched Horizon reference.');
+   }
+   add(box,'p','Horizon strict-send uses 100 source units at observation time, before stress. Opening the link fetches a new public quote.','hint');
+  };
+ }
+ add(root,'div',null,'route-card').id='route-card';
+ root.querySelector('button')?.click();
+ add(root,'div','ASSET RISK  /  USD','kicker');
+ add(root,'h3','Can the pool price be cross-checked?');
+ add(root,'p',risk.assets.filter(a=>a.state==='AGREED').length+' / '+risk.assets.length+' assets have two accepted prices. '+(risk.as_of_ms?'Checked '+time(risk.as_of_ms)+'.':'Archive has no paired oracle observations.'));
+ for(const [id,g] of Object.entries(risk.market_deviations)){
+  add(root,'p',label(market(id))+' · pool vs oracle gap '+g.gap_bps+' bps'+(g.alert?' · Review price':''),g.alert?'miss':'pass');
+ }
+ add(root,'p','We require Reflector within 15 minutes and RedStone within 60 minutes, with prices within 1% of their mean. These are screening thresholds. Missing prices stay unknown. Issuer permissions indicate capabilities, not actions.','hint');
+ const grid=add(root,'div',null,'asset-grid');
+ for(const a of risk.assets){
+  const c=add(grid,'details'),f=a.issuer_controls?.flags;
+  const title=shortAsset(a.asset)+' · '+(a.price_usd?'$'+Number(a.price_usd).toPrecision(6):a.state==='DIVERGENT'?'Price disagreement':'No consensus');
+  add(c,'summary',title+(a.depeg_alert?' · Review peg':''));
+  add(c,'p',a.asset,'hint');
+  if(a.peg_gap_bps!=null)add(c,'p','USD peg gap '+a.peg_gap_bps+' bps'+(a.depeg_alert?' · Review peg':''),a.depeg_alert?'miss':'pass');
+  if(a.spread_bps!=null)add(c,'small','Oracle spread '+a.spread_bps+' bps');
+  for(const d of a.feeds)add(c,'p',d.provider+' · $'+d.price+' · '+time(d.published_ms)+' · '+(d.accepted?'accepted':'excluded')+' · ledger '+d.ledger);
+  if(f){
+   for(const [k,name] of [['auth_required','Approval required'],['auth_revocable','Revocable'],['auth_clawback_enabled','Clawback enabled'],['auth_immutable','Immutable']])
+    add(c,'div',name+' · '+(f[k]===true?'Yes':f[k]===false?'No':'Unknown'));
+   const link=add(c,'a','Inspect issuer ↗');link.href=a.issuer_controls.url;link.target='_blank';link.rel='noopener noreferrer';
+  }else add(c,'p',a.asset==='native'?'Native asset · no issuer':'Issuer controls unavailable');
+ }
+}
+let launchSeq=0;
+function resetLaunch(){
+ launchSeq++;$('l-output').replaceChildren();$('l-note').textContent='';
+ $('l-run').disabled=!scan||dirty;
+ $('l-hours').disabled=archived;
+ $('l-hours').parentElement.hidden=archived;
+}
+function showLaunch(x){
+ const root=$('l-output'),p=x.params;
+ root.replaceChildren();
+ add(root,'h3',x.recommended?'Lowest required capital · '+x.recommended:'No design clears both sides within budget');
+ add(root,'p',p.code+' · '+money(p.trade_usdc)+' USDC trade · '+p.target_bps+' bps limit · '+p.withdrawal_pct+'% removed · '+p.depeg_pct+'% price loss. '+(p.dataset==='bundle'?'Fixed archive':'Recorded Mainnet')+' · '+time(x.source_ms));
+ const heads=['Pool design','Min. capital¹','After price loss¹','Buy / sell · bps','Max trade¹'];
+ tableRow(root,heads);
+ const amount=n=>n==null?'Out of range':money(n);
+ for(const r of x.rows){
+  const el=tableRow(root,heads,[r.design,amount(r.needed_usdc),amount(r.stress_needed_usdc),r.buy_bps+' / '+r.sell_bps,amount(r.max_trade_usdc)]);
+  el.firstChild.className=r.ready?'pass':'miss';
+  const c=add(root,'details'),short=r.shortfall_usdc;
+  add(c,'summary',(r.ready?'Pass':short==null?'Outside supply or model limits':'Short by '+amount(short)+' USDC')+' · Inspect reserves and shocks');
+  add(c,'p',r.issue_tokens+' '+p.code+' + '+r.counter_units+' '+r.counter+' · '+amount(r.capital_usdc)+' USDC total · '+amount(r.idle_usdc)+' idle');
+  if(r.passed_samples!=null)add(c,'p','XLM bridge passed '+r.passed_samples+' / '+x.samples+' observed hourly snapshots ('+x.requested_samples+' requested). Each sample resets the hypothetical pool.');
+  for(const s of r.stress)add(c,'div',s.depeg_pct+'% price loss · '+s.buy_bps+' / '+s.sell_bps+' bps · '+(s.pass?'Pass':'Fail'),s.pass?'pass':'miss');
+ }
+ add(root,'p','¹ USDC. Both minima include the withdrawal. Costs and maximum trade use your price loss and available capital. Whole-USDC search up to 1B in capital and 10M per trade. Green marks a two-way pass at the latest snapshot.','hint');
+ const actions=add(root,'div',null,'actions');
+ add(actions,'button','Launch PDF ↓','desk').onclick=()=>download(launchBrief(x),'application/pdf','depthatlas-launch.pdf');
+ add(actions,'button','Launch JSON ↓').onclick=()=>download(JSON.stringify(x,null,2),'application/json','depthatlas-launch.json');
+}
+$('launch-form').oninput=resetLaunch;
+$('launch-form').onsubmit=async e=>{
+ e.preventDefault();
+ if(!scan||dirty||busy)return;
+ resetLaunch();
+ const seq=launchSeq,val=k=>$('l-'+k).value;
+ if(val('code').toUpperCase()==='XLM'){$('l-note').textContent='Choose an issued asset code other than XLM.';return;}
+ const p={model:'issuer-v1',dataset:config.dataset,hours:archived?12:Number(val('hours')),code:val('code'),supply:val('supply'),price_usdc:val('price'),budget_usdc:Number(val('budget')),trade_usdc:val('trade'),target_bps:val('target'),withdrawal_pct:val('exit'),depeg_pct:Number(val('shock'))};
+ $('l-run').disabled=true;$('l-note').textContent='Testing both directions…';
+ try{
+  const x=await request('/api/scanner',p);
+  if(seq!==launchSeq)return;
+  if(x.kind!=='ISSUER_LAUNCH'||!x.hypothetical||x.params.dataset!==p.dataset||x.source_ms!==scan.frame.observed_ms)throw Error('Snapshot changed. Refresh the page and rerun.');
+  $('l-note').textContent='';showLaunch(x);
+ }catch(err){if(seq===launchSeq)$('l-note').textContent=err.message;}
+ finally{if(seq===launchSeq)$('l-run').disabled=false;}
+};
 function render(){
  const count=plan.rows.length;
  $('identity').textContent=focus?'Issuer workspace · '+asset(focus.asset)+' · '+focus.id:'All native markets · Shared budget';
@@ -331,10 +438,10 @@ function render(){
   add(line,'strong',v+'/'+count);
  }
  $('asof').textContent=(archived?'Archive':'Recorded')+' · '+time(scan.frame.observed_ms);
- map();insights();rows();venueReview();treasury();
+ map();insights();rows();venueReview();treasury();intelligence();resetLaunch();
 }
 function clearResults(){
- scan=plan=report=focus=null;
+ scan=plan=report=focus=null;resetLaunch();
  for(const id of ['map','stats','metrics','rows','evidence'])$(id).replaceChildren();
  $('result').hidden=$('export').hidden=true;$('asof').textContent='';
  $('focus').textContent='Select an asset to inspect its exposure.';
@@ -345,7 +452,7 @@ function lock(on){
  $('all').disabled=$('save-plan').disabled=on;settings();
  $('test').disabled=on||!scan||dirty;
 }
-async function run(auto=false){
+async function run(auto=false,first=false){
  if(busy||!$('controls').reportValidity())return;
  clearResults();lock(true);dirty=false;
  $('message').textContent='Recalculating selected markets…';$('state').className='';
@@ -371,12 +478,18 @@ async function run(auto=false){
   else if(here.hash.startsWith('#issuer='))here.hash='';
   history.replaceState(null,'',here);
   render();
-  if(location.hash==='#treasury'&&!auto)$('treasury').scrollIntoView();
+  if(['#treasury','#paths','#launch'].includes(location.hash)&&!auto)$(location.hash.slice(1)).scrollIntoView();
   $('state').textContent=(archived?'Archived example':'Stellar Mainnet · recorded')+' · '+time(scan.frame.observed_ms);
   $('state').className=archived?'':'ok';$('message').textContent='';
   $('fallback').hidden=archived;$('period').hidden=archived;
   $('refresh').textContent=archived&&hosted?'Retry Mainnet':'Refresh';
  }catch(e){
+  if(first&&!archived&&!scan&&e.message.includes("observation is unavailable")){
+   archived=true;lock(false);
+   await run(auto);
+   if(scan)$('message').textContent='Live observation unavailable. Showing a fixed 12-hour archive. Retry Mainnet for new data.';
+   return;
+  }
   clearResults();$('state').textContent='Analysis paused · '+e.message;$('message').textContent=e.message;
   $('fallback').hidden=archived;
  }finally{lock(false);}
@@ -394,6 +507,10 @@ async function compare(){
   add(m,'h3',(archived?'Archived example':'Recorded Mainnet')+' · '+n+' of '+desired+' hourly comparisons');
   add(m,'p',(focus?asset(focus.asset):'All markets')+' · '+d.pairs.length+' markets · Budget '+money(config.budget_usdc)+' USDC · Trade '+money(config.trade_usdc)+' USDC · '+percent(config.target_bps)+' limit · '+plan.exit_pct+'% exit · '+config.objective);
   if(n<desired)add(m,'p','Incomplete history. '+(desired-n)+' intervals lack eligible endpoints. Counts below cover available hours only.','miss');
+  if(!n&&!archived&&desired<168){
+   const h=desired===24?72:168;
+   add(m,'button','Check '+h+' hours instead →').onclick=()=>{$('period').value=String(h);compare();};
+  }
   if(n){
    add(m,'p',time(d.windows[0].entry)+' to '+time(d.windows[n-1].exit)+' · '+n*d.pairs.length+' market tests.');
    impact(m,d.summary[0].impact,true);
@@ -430,5 +547,5 @@ const linked=new URLSearchParams(location.hash.slice(1)).get('issuer');
 if(linked&&/^(native|[a-zA-Z0-9]{1,12}:G[A-Z2-7]{55})$/.test(linked))$('issuer').add(new Option('Linked issuer',linked,true,true));
 settings();
 if(location.hash==='#decisions')location.replace('/workspace#decisions');
-else run(review);
+else run(review,true);
 setInterval(()=>{if(!archived&&!dirty&&!busy&&document.visibilityState==='visible')run(review);},300000);

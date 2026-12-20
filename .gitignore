@@ -39,6 +39,7 @@
 !/native/workspace_test.cjs
 !/native/tour_test.cjs
 !/native/atlas_test.cjs
+!/native/intelligence_test.cjs
 !/tests/mainnet_web.cjs
 !/web/atlas.css
 !/web/atlas.html

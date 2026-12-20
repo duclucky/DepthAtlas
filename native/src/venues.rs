@@ -34,6 +34,79 @@ fn capture(slot: i64) -> Res<V> {
     check(end >= first && feed::now() < slot + STEP)?;
     Ok(json!({"network":NETWORK,"slot":slot,"first":first,"end":end,"rows":rows}))
 }
+fn context_path(slot: i64) -> String {
+    format!("/books/context-{}.json", slot / STEP % 3)
+}
+fn context(slot: i64) -> Option<V> {
+    let path = context_path(slot);
+    if fs::metadata(&path).ok()?.len() > 2_000_000 {
+        return None;
+    }
+    let mut data = wire::exact(&fs::read(path).ok()?).ok()?;
+    let id = data.as_object_mut()?.remove("report_id")?;
+    (id == hash(&data) && data["slot"] == slot && data["network"] == NETWORK).then_some(data)
+}
+#[test]
+#[ignore = "public read-only probes"]
+fn probes() {
+    let c = client().unwrap();
+    let slot = feed::now();
+    let v = std::thread::scope(|scope| {
+        let a = scope.spawn(|| routes::axes(&c, slot));
+        let r = scope.spawn(|| risk::collect(&c, slot));
+        let aq = scope.spawn(|| soroban::aqua_checks(&c, slot));
+        let h = scope.spawn(|| routes::collect(&c, slot));
+        (
+            a.join().unwrap(),
+            r.join().unwrap(),
+            aq.join().unwrap(),
+            h.join().unwrap(),
+        )
+    });
+    eprintln!(
+        "AXIS {:?} feeds {} flags {} pools {:?} paths {}",
+        v.0.as_object().unwrap().keys(),
+        v.1["feeds"],
+        v.1["flags"].as_object().unwrap().len(),
+        v.2.map(|x| x
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(k, v)| (k.clone(), arr(&v["samples"]).len()))
+            .collect::<Vec<_>>()),
+        v.3.as_object().unwrap().len()
+    );
+    assert!(
+        !arr(&v.1["feeds"]).is_empty()
+            && !v.0.as_object().unwrap().is_empty()
+            && !v.3.as_object().unwrap().is_empty()
+    )
+}
+fn supplement(slot: i64) -> Res<()> {
+    let c = client()?;
+    let root = fetch(&c, H, &V::Null)?.0;
+    check(root["network_passphrase"] == NETWORK)?;
+    let value = std::thread::scope(|scope| {
+        let paths = scope.spawn(|| routes::collect(&c, slot));
+        let axis = scope.spawn(|| routes::axes(&c, slot));
+        let aqua = scope.spawn(|| soroban::aqua_checks(&c, slot).unwrap_or_default());
+        let risk = scope.spawn(|| risk::collect(&c, slot));
+        json!({"slot":slot,"network":NETWORK,"paths":paths.join().unwrap_or_default(),"axis":axis.join().unwrap_or_default(),"aqua":aqua.join().unwrap_or_default(),"risk":risk.join().unwrap_or_default()})
+    });
+    check(feed::now() - slot < STEP)?;
+    let name = context_path(slot);
+    let temp = format!("{name}.next");
+    println!(
+        "context {slot} paths {} axis {} aqua {} feeds {}",
+        value["paths"].as_object().map_or(0, |r| r.len()),
+        value["axis"].as_object().map_or(0, |r| r.len()),
+        value["aqua"].as_object().map_or(0, |r| r.len()),
+        value["risk"]["feeds"].as_array().map_or(0, |a| a.len())
+    );
+    fs::write(&temp, seal(value).to_string())
+        .and_then(|_| fs::rename(temp, name))
+        .map_err(|_| "CONTEXT")
+}
 pub fn collect() {
     let mut last = 0;
     loop {
@@ -41,7 +114,7 @@ pub fn collect() {
         let slot = now / STEP * STEP;
         if slot > last && (7000..110000).contains(&(now - slot)) {
             last = slot;
-            match capture(slot) {
+            match supervise_job("books", move || capture(slot)) {
                 Ok(data) => {
                     let p = path(slot);
                     let tmp = format!("{p}.next");
@@ -53,6 +126,9 @@ pub fn collect() {
                             "books {slot} captured {}",
                             data["rows"].as_object().unwrap().len()
                         );
+                        if let Err(e) = supervise_job("context", move || supplement(slot)) {
+                            eprintln!("context {slot} {e}")
+                        }
                     } else {
                         eprintln!("books {slot} write unavailable")
                     }
@@ -70,7 +146,7 @@ fn read(slot: i64) -> Option<V> {
     }
     wire::exact(&fs::read(path).ok()?).ok()
 }
-fn asset_match(actual: &V, expected: &V) -> bool {
+pub(crate) fn asset_match(actual: &V, expected: &V) -> bool {
     if expected["issuer"].is_null() {
         return actual["asset_type"] == "native"
             && actual["asset_code"].is_null()
@@ -85,7 +161,7 @@ fn asset_match(actual: &V, expected: &V) -> bool {
         && actual["asset_code"] == expected["code"]
         && actual["asset_issuer"] == expected["issuer"]
 }
-fn walk(levels: &V, amount_in: D, buy: bool) -> Res<Option<D>> {
+pub(crate) fn walk(levels: &V, amount_in: D, buy: bool) -> Res<Option<D>> {
     let levels = list(levels)?;
     check(levels.len() <= 50 && amount_in > d(0))?;
     let (mut remaining, mut output) = (amount_in, d(0));
@@ -115,7 +191,7 @@ fn walk(levels: &V, amount_in: D, buy: bool) -> Res<Option<D>> {
     }
     Ok((remaining == d(0) && output > d(0)).then_some(output))
 }
-fn check_book(data: &V, i: usize, source: &V, slot: i64, now: i64) -> Res<&'static str> {
+pub(crate) fn check_book(data: &V, i: usize, source: &V, slot: i64, now: i64) -> Res<&'static str> {
     let row = &data["rows"][KEYS[i]];
     let s = &row["source"];
     check(
@@ -140,10 +216,18 @@ fn check_book(data: &V, i: usize, source: &V, slot: i64, now: i64) -> Res<&'stat
     )?;
     Ok("OBSERVED")
 }
-fn bps(out: D, expected: D) -> D {
+pub(crate) fn bps(out: D, expected: D) -> D {
     (d(1) - out / expected).max(d(0)) * d(10000)
 }
-fn compare_book(data: &V, i: usize, source: &V, slot: i64, m: Market, q: D, a: D) -> Res<V> {
+pub(crate) fn compare_book(
+    data: &V,
+    i: usize,
+    source: &V,
+    slot: i64,
+    m: Market,
+    q: D,
+    a: D,
+) -> Res<V> {
     check_book(data, i, source, slot, feed::now())?;
     let row = &data["rows"][KEYS[i]];
     let s = &row["source"];
@@ -165,8 +249,9 @@ fn compare_book(data: &V, i: usize, source: &V, slot: i64, m: Market, q: D, a: D
 
 // An indicative range for two fee conventions, never eligible to displace a funded pool.
 // SHA-256 of the published optimized mainnet pair, soroswap/core at 2adfed2e.
-const SORO_PAIR: &str = "18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e";
-fn soro_output(input: D, x: D, y: D) -> Option<D> {
+pub(crate) const SORO_PAIR: &str =
+    "18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e";
+pub(crate) fn soro_output(input: D, x: D, y: D) -> Option<D> {
     // Pair and library both round the input fee up to the next stroop.
     let net = input - (input * d(3) / d(1000)).ceil();
     let limit = dec("1701411834604692317316873.0371588");
@@ -290,11 +375,17 @@ pub fn compare(frame: &V, plan: &V, args: Args, exit: i64, hosted: bool) -> V {
         if book["status"] == "FULL_DEPTH" {
             complete += 1
         }
-        rows.push(json!({"pair_id":k,"native_buy_bps":buy.bps(),"native_sell_bps":sell.bps(),
+        rows.push(json!({"pair_id":k,"planned_usdc":row["spent_usdc"],"native_buy_bps":buy.bps(),"native_sell_bps":sell.bps(),
        "book":book,"buy_on":buy_on,"sell_on":sell_on,"best_buy_bps":best_buy.bps(),"best_sell_bps":best_sell.bps(),
        "met_without_deposit":pass,"review_deposit":redundant,"soroban":pools,"gaps":v["venues"]["gaps"]}));
     }
-    json!({"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
+    let extra = if hosted {
+        context(slot).unwrap_or_default()
+    } else {
+        V::Null
+    };
+    let paths = routes::analyze(frame, &data, &extra, slot, &mut rows, args, exit);
+    json!({"risk":risk::review(frame,&extra,slot,hosted),"paths":paths,"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
     "review_capital_usdc":overlap.fixed(),"historical_replay":false,"execution_authorized":false})
 }
 

@@ -73,7 +73,7 @@ pub(crate) fn fetch(c: &Client, url: &str, p: &V) -> Res<(V, Option<i64>)> {
     let req = if url == RPC {
         check(matches!(
             p["method"].as_str(),
-            Some("getNetwork" | "getLedgerEntries")
+            Some("getNetwork" | "getLedgerEntries" | "simulateTransaction")
         ))?;
         c.post(RPC)
             .header("Content-Type", "application/json")
@@ -83,11 +83,14 @@ pub(crate) fn fetch(c: &Client, url: &str, p: &V) -> Res<(V, Option<i64>)> {
             p.is_null()
                 && (url == CATALOG
                     || url == H
+                    || url.starts_with("https://api.axis.markets/depth?market=")
                     || [
                         "ledgers/",
                         "liquidity_pools?",
                         "trade_aggregations?",
                         "order_book?",
+                        "paths/strict-send?",
+                        "assets?",
                     ]
                     .iter()
                     .any(|k| url.strip_prefix(H).is_some_and(|x| x.starts_with(k)))),
@@ -136,7 +139,7 @@ fn pool_url(i: usize) -> String {
     let [a, b] = names(i).map(|s| s.replace(':', "%3A"));
     format!("{H}liquidity_pools?reserves={a}%2C{b}&limit=20&order=asc")
 }
-fn asset_query(i: usize, side: &str, prefix: &str) -> String {
+pub(crate) fn asset_query(i: usize, side: &str, prefix: &str) -> String {
     let x = &DATA["pairs"][i][side];
     if x["issuer"].is_null() {
         format!("{prefix}_asset_type=native")
@@ -219,7 +222,7 @@ fn capture(c: &Client, i: usize) -> Res<V> {
 }
 fn time_ms(v: &V) -> Res<i128> {
     let s = strv(v)?;
-    check(s.len() == 20 && s.ends_with('Z'))?;
+    check((s.len() == 20 || (s.len() == 24 && s.as_bytes()[19] == b'.')) && s.ends_with('Z'))?;
     Ok(
         time::OffsetDateTime::parse(s, &time::format_description::well_known::Rfc3339)
             .map_err(|_| "TIME")?
@@ -339,9 +342,6 @@ pub fn aligned(i: usize, dex: &V) -> (Vec<V>, Vec<String>) {
     let mut pools = vec![];
     let mut gaps = vec![];
     for venue in ["aquarius", "soroswap"] {
-        if venue == "soroswap" && i >= 3 {
-            continue;
-        }
         let before = pools.len();
         if let Some(entries) = dex[venue].as_array() {
             for entry in entries {
@@ -505,6 +505,39 @@ pub fn tick(path: &Path) -> Res<Option<V>> {
         json!({"state":state,"slot":slot,"observed_ms":end,"usable":usable,"failures":failures,"count":raw.len()}),
     ))
 }
+// A stalled blocking worker cannot be safely detached and retried against SQLite.
+// Terminate the entire single writer. Compose restarts it, and begin() fences the old slot.
+fn bounded<T: Send + 'static>(
+    deadline: Duration,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = tx.send(work());
+    });
+    rx.recv_timeout(deadline).ok()
+}
+pub(crate) fn supervise_job<T: Send + 'static>(
+    label: &str,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> T {
+    bounded(Duration::from_secs(185), work).unwrap_or_else(|| {
+        eprintln!("{label} deadline or worker failure; restarting isolated service");
+        std::process::exit(75)
+    })
+}
+#[test]
+fn stalled_job_does_not_block_supervisor() {
+    let (_tx, rx) = std::sync::mpsc::channel::<()>();
+    assert!(bounded(Duration::from_millis(20), move || rx.recv()).is_none());
+    assert_eq!(bounded(Duration::from_secs(2), || 42), Some(42));
+    assert_eq!(
+        time_ms(&json!("2026-12-18T06:30:09.123Z")).unwrap()
+            - time_ms(&json!("2026-12-18T06:30:09Z")).unwrap(),
+        123
+    );
+    assert!(time_ms(&json!("2026-12-18T06:30:09.1234Z")).is_err());
+}
 pub fn supervise(path: &Path) -> ! {
     let _session = history::writer_session(path).unwrap_or_else(|_| {
         eprintln!("recorder database unavailable");
@@ -515,10 +548,11 @@ pub fn supervise(path: &Path) -> ! {
         let at = now();
         let slot = at / STEP * STEP;
         if slot > attempted && at - slot >= 10000 && at - slot < STEP - 60000 {
-            match tick(path) {
+            let db = path.to_owned();
+            attempted = slot;
+            match supervise_job("recorder", move || tick(&db)) {
                 Ok(Some(row)) => {
                     println!("{row}");
-                    attempted = slot
                 }
                 Ok(None) => {}
                 Err(code) => eprintln!("recorder {slot} {code}"),

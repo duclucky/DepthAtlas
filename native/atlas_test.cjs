@@ -20,6 +20,10 @@ const dest='native/target';
    await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===9||document.querySelector('#state').textContent.includes('paused'));
    const value=await page.$eval('#state',el=>el.textContent);console.log(width,value);
    assert.equal(await page.$$eval('#map g[role]',a=>a.length),9);
+   assert.equal(await page.$$eval('#paths button',a=>a.length),9);
+   await page.$eval('#l-run',e=>e.click());
+   await page.waitForSelector('#l-output details');
+   assert.equal(await page.$$eval('#l-output details',a=>a.length),3);
    assert(await page.evaluate(()=>pct(99.9983856)==='99.9984%'&&pct(0.00001)==='<0.0001%'&&percent('100.49')==='1.0049%'));
    await page.screenshot({path:dest+'/atlas-'+width+'.png'});
    assert(await page.evaluate(()=>scan.venue_review.rows.length===9&&scan.treasury.strategies.length===4&&document.querySelectorAll('#queue .decision').length===9));
@@ -81,6 +85,10 @@ const dest='native/target';
  await page.waitForSelector('#export:not([hidden])',{timeout:45000});
  console.log(await page.$eval('#metrics h3',e=>e.innerText));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ if(await page.evaluate(()=>!report.windows.length&&report.requested_hours===24)){
+   await page.$eval('#metrics button',e=>e.click());
+   await page.waitForFunction(()=>report?.requested_hours===72,{timeout:45000});
+ }
  assert.equal(await page.$$eval('#metrics .table',a=>a.length),8);
  assert(await page.evaluate(()=>report.summary.at(-1).method==='unfunded'&&report.summary[0].impact.extra_passes===report.summary[0].passed-report.summary.at(-1).passed));
  assert(await page.evaluate(()=>report.execution_authorized===false && report.summary.every(x=>!x.windows||x.windows===x.losses+x.ties+x.wins)));
@@ -99,16 +107,15 @@ const dest='native/target';
  if(!await page.$eval('#period',e=>e.hidden)){
    failRecorded=true;
    await page.goto(origin+'/atlas',{waitUntil:'domcontentloaded'});
-   await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('paused'));
-   assert(await page.$eval('#result',e=>e.hidden));
-   await page.$eval('#fallback',e=>e.click());
+   await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('Archived example'));
+   assert.match(await page.$eval('#message',e=>e.textContent),/unavailable/);
    await page.waitForSelector('#result:not([hidden])');
    assert.match(await page.$eval('#state',e=>e.innerText),/Archived example/);
    failRecorded=false;
    await page.$eval('#refresh',e=>e.click());
    await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('Mainnet'));
    assert.equal(await page.$$eval('#rows button',a=>a.length),9);
-   console.log('PASS - simulated 503, explicit archive and recorded recovery');
+   console.log('PASS - simulated 503, marked archive and recorded recovery');
  }
  assert.deepEqual(errors,[]);
  console.log('PASS · map, issuer filters, plan, PDF, matched benchmarks, desktop and mobile widths');

@@ -28,3 +28,20 @@
 #saved-list details{margin:10px 0;padding:4px;font-size:13px}
 @media(max-width:1000px){.decision{grid-template-columns:1fr 1fr}#venue-review .table{font-size:12px;gap:6px}}
 @media(max-width:780px){#venue-review .table{grid-template-columns:1fr 1fr;font-size:14px}.decision span,.decision strong{overflow-wrap:anywhere}.impact,.vault,.detail{padding:13px}.impact .stats div{padding:0 6px}.impact .stats strong{font-size:18px}.jump{gap:10px}.vault .actions{flex-wrap:wrap}}
+
+#paths,#launch{margin:54px 0;scroll-margin-top:24px}
+#paths .kicker{margin:36px 0 10px}
+#paths a{color:#194cc1;font-weight:600}
+#paths .table,#l-output .table{overflow-wrap:anywhere}
+.asset-grid,.lab-grid{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.route-card,.lab-grid,.asset-grid details,#l-output details{border:1px solid var(--line);border-radius:13px;background:white;padding:18px;overflow-wrap:anywhere}
+.asset-grid details{margin:0;font-size:14px}
+.route-card,#l-output{margin-top:18px}
+#launch{border-top:1px solid var(--line);padding-top:44px}
+.lab-grid{grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;background:#edf2fa}
+.lab-grid button{min-height:46px;padding:10px 6px}
+#l-output details{margin:4px 0 14px;font-size:14px}
+#l-note{font-weight:600}
+@media(max-width:960px){.lab-grid,.asset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.asset-grid{grid-template-columns:1fr}.lab-grid{padding:12px;gap:9px}.lab-grid label{font-size:12px}nav{flex-wrap:wrap;row-gap:10px;column-gap:12px;justify-content:flex-start}}
+@media(max-width:365px){.lab-grid{grid-template-columns:1fr}}

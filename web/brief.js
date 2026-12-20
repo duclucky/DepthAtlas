@@ -1,5 +1,34 @@
 'use strict';
 // A one-page, local PDF with selectable text. Contents use printable ASCII only.
+function launchBrief(x){
+ const p=x.params,usd=n=>n==null?'out of range':money(n);
+ const name=s=>s.replaceAll('→','via').replaceAll('·','/');
+ let body='';
+ function line(y,text,size=11,bold=false){
+  const t=String(text).replace(/[^ -~]/g,' ').replace(/[\\()]/g,'\\$&');
+  body+='0.06 0.14 0.24 rg BT /F'+(bold?2:1)+' '+size+' Tf 36 '+y+' Td ('+t+') Tj ET\n';
+ }
+ line(792,'DepthAtlas    /    STELLAR ISSUER LAB',12,true);
+ line(749,p.code+'    /    Launch simulation',23,true);
+ line(724,x.mode+'    /    '+time(x.source_ms)+'    /    No issuance or execution');
+ line(690,'Supply '+usd(p.supply)+'    /    Price '+p.price_usdc+' USDC    /    Budget '+usd(p.budget_usdc)+' USDC');
+ line(670,'Trade '+usd(p.trade_usdc)+' USDC    /    '+p.target_bps+' bps    /    '+p.withdrawal_pct+'% removed    /    '+p.depeg_pct+'% price loss');
+ line(632,x.recommended?'Lowest capital passing design    /    '+name(x.recommended):'No design passes within budget',14,true);
+ x.rows.forEach((r,i)=>{
+  const y=586-i*142;
+  line(y,name(r.design)+'    /    '+(r.ready?'PASS':'FAIL'),13,true);
+  line(y-20,'Minimum USDC after withdrawal    '+usd(r.needed_usdc)+'    /    With price loss    '+usd(r.stress_needed_usdc));
+  line(y-39,'Buy / sell    '+r.buy_bps+' / '+r.sell_bps+' bps    /    Max trade    '+usd(r.max_trade_usdc)+' USDC');
+  line(y-58,r.issue_tokens+' '+p.code+'    +    '+r.counter_units+' '+r.counter+'    /    Idle '+usd(r.idle_usdc)+' USDC',10);
+  line(y-77,'Price loss tests    '+r.stress.map(s=>s.depeg_pct+'% '+(s.pass?'pass':'fail')).join('   '),10);
+  if(r.passed_samples!=null)line(y-96,'Bridge passed '+r.passed_samples+' of '+x.samples+' observed hourly points ('+x.requested_samples+' requested).',10);
+ });
+ line(146,'Each design uses the budget independently. Both sides count toward capital.',10);
+ line(129,'Balanced hypothetical pools. Only the XLM bridge uses market history. No live Curve quote.',10);
+ line(112,'Whole-USDC limits    /    Capital 1B    /    Trade 10M    /    Available supply also constrains capital.',10);
+ line(64,'REPORT    /    '+x.report_id,9);
+ return makePDF(body);
+}
 function allocationBrief(s,p,proposal=false){
  const clean=x=>String(x).replace(/[^ -~]/g,' ').replace(/[\\()]/g,'\\$&');
  const blue='0.08 0.28 0.76',ink='0.06 0.14 0.24',muted='0.26 0.33 0.44';
@@ -58,6 +87,9 @@ function allocationBrief(s,p,proposal=false){
  }
  rect(36,101,520,1,blue);line(36,78,'SCAN SHA-256    /    '+s.report_id,9,muted);
  line(36,44,'DepthAtlas     /     Public data, read only',10,ink,true);line(530,44,'1 / 1',10);
+ return makePDF(body);
+}
+function makePDF(body){
  const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',

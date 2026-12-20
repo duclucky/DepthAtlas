@@ -107,7 +107,7 @@ fn get(uri: &Uri) -> Response {
         "/readyz" => failure(503, "ARCHIVE_ONLY"),
         "/api/status" => json(
             &json!({"network":"MAINNET","mode":"READ_ONLY","source":"https://horizon.stellar.org/",
- "product":"DepthAtlas","engine":"Rust","judge_tour":true,"wallet_required":false,"signing_available":false,"submission_available":false,
+ "product":"DepthAtlas","engine":"Rust","issuer_launch":true,"route_analysis":true,"oracle_review":true,"judge_tour":true,"wallet_required":false,"signing_available":false,"submission_available":false,
  "execution_authorized":false,"testnet_flow_available":false,"public_reads_available":false,
  "recording_available":hosted(),"hosted_history":hosted(),"freshness_policy_id":POLICY,"snapshots_available":true,
  "pair_cache":true,"pair_catalog":true,"decision_dashboard":true,"strategy_lab":true,"intelligence":true,
@@ -122,6 +122,9 @@ fn get(uri: &Uri) -> Response {
     }
 }
 fn post(path: &str, p: &V) -> Res<V> {
+    if path == "/api/scanner" && p.get("model").is_some() {
+        return launch::run(p, hosted());
+    }
     if matches!(path, "/api/scanner" | "/api/performance") && p.get("allocator").is_some() {
         return allocation::run(p, path == "/api/performance", hosted());
     }
@@ -259,8 +262,16 @@ async fn handle(
         _ => failure(400, "INVALID_ANALYSIS"),
     })
 }
+// Blocking collectors must not share Tokio's scheduler or its thread parker.
+fn main() {
+    match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [k] if k == "--record" => recorder::supervise(std::path::Path::new(recorder::DB)),
+        [k] if k == "--books" => venues::collect(),
+        _ => server(),
+    }
+}
 #[tokio::main(worker_threads = 2)]
-async fn main() {
+async fn server() {
     let start = Instant::now();
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let db = std::path::Path::new(recorder::DB);
@@ -275,13 +286,7 @@ async fn main() {
             }
             return;
         }
-        [k] if k == "--books" => {
-            std::thread::spawn(venues::collect)
-                .join()
-                .expect("book thread");
-            return;
-        }
-        [k] if k == "--record" => recorder::supervise(db),
+
         [k] if k == "--tick" => {
             match recorder::tick(db) {
                 Ok(v) => println!("{}", json!(v)),

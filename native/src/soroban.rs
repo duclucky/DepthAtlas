@@ -16,7 +16,7 @@ fn limits() -> x::Limits {
 fn contract(c: &str) -> Res<x::ContractId> {
     c.parse().map_err(|_| "CONTRACT")
 }
-fn token(label: &str) -> Res<x::ContractId> {
+pub(crate) fn token(label: &str) -> Res<x::ContractId> {
     let asset = if label == "native" {
         x::Asset::Native
     } else {
@@ -219,7 +219,19 @@ impl Transport<'_> {
     fn factory(&mut self) -> Res<Vec<Candidate>> {
         let mut pairs = vec![];
         let mut keys = vec![instance(FACTORY)?];
-        for i in 0..3 {
+        // Original recordings requested three pairs. Preserve exact request replay.
+        let count = if self.client.is_none()
+            && self
+                .rows
+                .get(self.index)
+                .and_then(|r| r["request"]["payload"]["params"]["keys"].as_array())
+                .is_some_and(|k| k.len() == 4)
+        {
+            3
+        } else {
+            KEYS.len()
+        };
+        for i in 0..count {
             let mut assets = vec![];
             for field in ["base", "quote"] {
                 let label = scan::name(&DATA["pairs"][i][field]);
@@ -374,4 +386,176 @@ pub fn inspect(c: Option<&Client>, b: Option<&V>) -> Res<(V, V, V)> {
     };
     let e = evidence(&bundle, &t.seen, consistency)?;
     Ok((bundle, e, pools))
+}
+
+// Unsigned, view-only calls. The caller has no account, key, auth entry or user-provided XDR.
+const EXTERNAL: &str = "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN";
+const RED: &str = "CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF";
+fn sym(s: &str) -> Res<S> {
+    Ok(S::Symbol(
+        s.as_bytes().to_vec().try_into().map_err(|_| "SYM")?,
+    ))
+}
+fn view(c: &Client, id: &str, name: &str, args: Vec<S>) -> Res<(S, i64)> {
+    check(matches!(name, "lastprice" | "decimals" | "estimate_swap"))?;
+    let invocation = x::InvokeContractArgs {
+        contract_address: addr(contract(id)?),
+        function_name: name.as_bytes().to_vec().try_into().map_err(|_| "SYM")?,
+        args: args.try_into().map_err(|_| "ARGS")?,
+    };
+    let op = x::Operation {
+        source_account: None,
+        body: x::OperationBody::InvokeHostFunction(x::InvokeHostFunctionOp {
+            host_function: x::HostFunction::InvokeContract(invocation),
+            auth: Default::default(),
+        }),
+    };
+    let env = x::TransactionEnvelope::Tx(x::TransactionV1Envelope {
+        tx: x::Transaction {
+            fee: 100,
+            operations: vec![op].try_into().map_err(|_| "OP")?,
+            ..Default::default()
+        },
+        signatures: Default::default(),
+    });
+    let payload = json!({"jsonrpc":"2.0","id":1,"method":"simulateTransaction","params":{"transaction":env.to_xdr_base64(limits()).map_err(|_|"ENC")?}});
+    let r = fetch(c, RPC, &payload)?.0;
+    let x = &r["result"];
+    #[cfg(test)]
+    if !x["error"].is_null() {
+        eprintln!("{}: {:.120}", name, x["error"].to_string())
+    }
+    check(
+        r["id"] == 1
+            && r["jsonrpc"] == "2.0"
+            && r.get("error").is_none()
+            && x.get("error").is_none()
+            && x.get("restorePreamble").is_none()
+            && list(&x["results"])?.len() == 1,
+    )?;
+    let v = &x["results"][0];
+    check(v["auth"].is_null() || list(&v["auth"])?.is_empty())?;
+    Ok((
+        S::from_xdr_base64(strv(&v["xdr"])?, limits()).map_err(|_| "READ")?,
+        pos(&x["latestLedger"])?,
+    ))
+}
+fn identity(c: &Client) -> Res<()> {
+    let r = fetch(
+        c,
+        RPC,
+        &json!({"jsonrpc":"2.0","id":1,"method":"getNetwork","params":{}}),
+    )?
+    .0;
+    check(r["result"]["passphrase"] == NETWORK && r["id"] == 1)
+}
+pub(crate) fn aqua_checks(c: &Client, slot: i64) -> Res<V> {
+    let mut t = Transport {
+        client: Some(c),
+        rows: vec![],
+        index: 0,
+        ledger: 0,
+        seen: vec![],
+    };
+    let candidates = t.venue(true)?;
+    let mut checked = json!({});
+    for p in candidates {
+        if feed::now() - slot > 100000 {
+            break;
+        }
+        if p["stable"] != false || p["wasm_hash"] != crate::routes::AQUA_HASH {
+            continue;
+        }
+        let id = strv(&p["id"])?;
+        let mut tokens = p["amounts"]
+            .as_object()
+            .ok_or("AMOUNTS")?
+            .iter()
+            .map(|(a, b)| Ok((token(a)?, val(b))))
+            .collect::<Res<Vec<_>>>()?;
+        tokens.sort();
+        if tokens.len() != 2 || tokens[0].1.min(tokens[1].1) <= d(0) {
+            continue;
+        }
+        let mut samples = vec![];
+        for i in [0usize, 1] {
+            for units in [10000000i64, 1000000001] {
+                let Ok((v, seq)) = view(
+                    c,
+                    id,
+                    "estimate_swap",
+                    vec![
+                        S::U32(i as u32),
+                        S::U32((1 - i) as u32),
+                        S::U128(x::UInt128Parts {
+                            hi: 0,
+                            lo: units as u64,
+                        }),
+                    ],
+                ) else {
+                    continue;
+                };
+                let input = d(units) / d(10000000);
+                let fee = val(&p["fee"]);
+                let net = input - (input * fee / d(10000)).ceil();
+                let expected = (tokens[1 - i].1 * net / (tokens[i].1 + net)).down();
+                if expected > d(0)
+                    && integer(&v)? == (expected * d(10000000)).int() as u128
+                    && seq.abs_diff(t.ledger) <= 8
+                {
+                    samples.push(json!({"ledger":seq,"index":i,"input":input.fixed(),"output":expected.fixed()}));
+                }
+            }
+        }
+        checked[id] = json!({"hash":p["wasm_hash"],"fee":p["fee"],"ledger":t.ledger,"at":feed::now(),"samples":samples});
+    }
+    Ok(checked)
+}
+
+pub(crate) fn quotes(c: &Client, slot: i64) -> Res<V> {
+    identity(c)?;
+    let mut prices = vec![];
+    for (index, id) in [EXTERNAL, RED].into_iter().enumerate() {
+        let Ok((places, seq)) = view(c, id, "decimals", vec![]) else {
+            continue;
+        };
+        let places = integer(&places)?;
+        if places != [14, 8][index] {
+            continue;
+        }
+        for (i, symbol) in ["XLM", "USDC"].into_iter().enumerate() {
+            if feed::now() - slot > 100000 {
+                break;
+            }
+            let asset = if i == 0 {
+                "native".into()
+            } else {
+                scan::name(&DATA["pairs"][0]["quote"])
+            };
+            let arg = if id == EXTERNAL {
+                vector(vec![sym("Other")?, sym(symbol)?])?
+            } else {
+                vector(vec![sym("Stellar")?, S::Address(addr(token(&asset)?))])?
+            };
+            let Ok((S::Map(Some(map)), ledger)) = view(c, id, "lastprice", vec![arg]) else {
+                continue;
+            };
+            if ledger < seq || ledger - seq > 20 {
+                continue;
+            }
+            let get = |field: &str| -> Res<i64> {
+                let name = sym(field)?;
+                let item = map.iter().find(|x| x.key == name).ok_or("FIELD")?;
+                i64::try_from(integer(&item.val)?).map_err(|_| "PRICE")
+            };
+            let (Ok(raw), Ok(t)) = (get("price"), get("timestamp")) else {
+                continue;
+            };
+            if raw <= 0 || t > 9999999999 {
+                continue;
+            }
+            prices.push(json!({"asset":asset,"provider":(["Reflector","RedStone"][index]),"contract":id,"price":(d(raw)/d(10i64.pow(places as u32))).full(),"published_ms":t*1000,"at":feed::now(),"ledger":ledger}));
+        }
+    }
+    Ok(json!(prices))
 }

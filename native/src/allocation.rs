@@ -732,7 +732,7 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
     Ok(seal(r))
 }
 // Reuse only validated raw inputs for one slot and horizon. Never cache a user's policy.
-fn inputs(h: usize) -> Res<std::sync::Arc<V>> {
+pub(crate) fn inputs(h: usize) -> Res<std::sync::Arc<V>> {
     use std::sync::{Arc, Mutex};
     static INPUT: Mutex<Option<(usize, Arc<V>)>> = Mutex::new(None);
     let status = feed::read("status", "native", 1)?;

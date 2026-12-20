@@ -2,7 +2,7 @@
 
 **Which Stellar pools should receive liquidity first?** DepthAtlas helps token issuers, protocol teams and treasury reviewers test how many markets a limited budget can bring below a trading cost threshold.
 
-[Open DepthAtlas](https://depthatlas.xyz/) · [90-second guided demo](https://depthatlas.xyz/demo#play) · [Compare strategies](https://depthatlas.xyz/performance) · [Two-page brief](submission/Full-Orbit/DepthAtlas-Judge-Brief.pdf)
+[Open DepthAtlas](https://depthatlas.xyz/) · [90-second guided demo](https://depthatlas.xyz/demo#play) · [Paths and asset risk](https://depthatlas.xyz/atlas#paths) · [Issuer launch lab](https://depthatlas.xyz/atlas#launch) · [Compare strategies](https://depthatlas.xyz/performance) · [Two-page brief](submission/Full-Orbit/DepthAtlas-Judge-Brief.pdf)
 
 ![DepthAtlas showing nine Stellar markets and their exposure to a simulated liquidity withdrawal](submission/Full-Orbit/application/Video-cover.png)
 
@@ -72,10 +72,34 @@ The cost probes are hypothetical. No compounding, fee income or executed volume 
 **Check venues** compares the unfunded native pool with alternatives using the same two trade sizes and native reference price. It selects a single venue for each direction, floors adverse costs at zero and requires a complete quote. Only the native pool is shocked. Review capital counts funded markets once where the native quote misses the nominal limit and the alternative combination passes. It flags deposits for review without changing the native plan or adding the saving to the impact estimate. No split or multi-hop routing, execution or network fees are modeled.
 
 - **Stellar order book.** A separate Rust collector reads up to 50 [Horizon levels](https://developers.stellar.org/docs/data/apis/horizon/api-reference/aggregations/order-books/object) per side every five minutes. The reader checks the asset and issuer, ledger bounds, hash, level order, amount units and the exact recording slot. It rejects skew over 120 seconds or 30 ledgers relative to the native source. Orders can disappear. A missing side never fills a trade. The local archive contains no matched order books.
-- **Soroswap.** The three configured factory lookups cover XLM/USDC, XLM/AQUA and AQUA/USDC. A pair can compete only after token, factory, reserve and live contract checks and a match to the [published Mainnet pair hash](https://github.com/soroswap/core/blob/2adfed2e30cdc37a9d783509be3f89c84b7a1186/public/mainnet.contracts.json). The published optimized pair artifact hashes to `18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e`. Following the [pair](https://github.com/soroswap/core/blob/2adfed2e30cdc37a9d783509be3f89c84b7a1186/contracts/pair/src/lib.rs) and [quote library](https://github.com/soroswap/core/blob/2adfed2e30cdc37a9d783509be3f89c84b7a1186/contracts/library/src/quotes.rs), the model rounds the 30 bps input fee up to a stroop and constant-product output down. This is a published binary match and a modeled quote. No independent source rebuild or contract invocation is claimed.
-- **Aquarius.** The recorder checks on-chain token order, reserves, decimals and fee against the catalog. Constant-product examples display two fee conventions. The active fee side and stable curve remain unverified. Neither enters the winning quote. The first catalog page and configured factory mappings are partial venue coverage.
+- **Soroswap.** New recordings query all nine factory mappings. Older recordings retain their original three-pair scope. Missing or unmatched pools contribute no quote. A pair can compete only after token, factory, reserve and live contract checks and a match to the [published Mainnet pair hash](https://github.com/soroswap/core/blob/2adfed2e30cdc37a9d783509be3f89c84b7a1186/public/mainnet.contracts.json). The published optimized pair artifact hashes to `18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e`. Following the [pair](https://github.com/soroswap/core/blob/2adfed2e30cdc37a9d783509be3f89c84b7a1186/contracts/pair/src/lib.rs) and [quote library](https://github.com/soroswap/core/blob/2adfed2e30cdc37a9d783509be3f89c84b7a1186/contracts/library/src/quotes.rs), the model rounds the 30 bps input fee up to a stroop and constant-product output down. This is a published binary match and a modeled quote. No independent source rebuild or contract invocation is claimed.
+- **Aquarius.** The recorder checks on-chain token order, reserves, decimals and fee against the catalog. Constant-product examples display two fee conventions. The single-venue panel keeps both illustrative and excludes them from its ranking. The separate route model below admits selected constant-product pools after independent probes. Discovery is limited to the first catalog page.
 
 The venue panel is a current observation, separate from historical scoring. Missing book data stays missing. Network observations are not atomic. The Rust collector writes only a three-slot rotating cache with atomic file replacement. Hosted analysis reads it through a read-only mount.
+
+### Paths and asset risk
+
+Open [Paths](https://depthatlas.xyz/atlas#paths) and select a market to inspect both directions. The Rust model searches simple paths of up to three hops in the nine-market graph. Each hop considers one source or a pair of sources in 10% increments. It carries the best output forward and never revisits an asset. This is a bounded search. The withdrawal applies to every native pool. Other depth stays fixed. Quotes are independent, with no assumption that all users can consume the same liquidity. Review amounts overlap the single-venue panel. Never sum them or treat them as realized savings.
+
+- The graph checks native reserves, SDEX, binary-matched Soroswap, [AXIS depth](https://axis.markets/docs/developers/api/rest/) and selected Aquarius pools. AXIS uses aggregate levels with full-depth, price-order, timestamp and crossed-book checks. Settlement and network costs are excluded.
+- An Aquarius candidate must match WASM SHA-256 `ba2e2579b70bb3bf1df0ce47908b4c490bb17a926d3836fd5fc033e598b556b5`, fee, ledger bounds and four independent `estimate_swap` results. Each direction tests 1 and 100.0000001 units with an input fee rounded up and output rounded down. This is empirical agreement for sampled inputs. Stable pools and unmatched binaries stay out. No live Curve pool is assumed.
+- Separately, Horizon strict-send probes use **100 source units** in each direction before stress. They are references for that recording, independent of the form amount. Links request new quotes. Exact asset identities include the issuer.
+- The sidecar checks the same five-minute slot, up to 120 seconds and 30 ledgers from the matching native source. Missing or late context does not block native analysis. **Plan JSON** carries route legs, probe evidence, flags and price timestamps. Historical scoring remains native-only.
+- The independent USD check uses [Stellar oracle providers](https://developers.stellar.org/docs/data/oracles/oracle-providers) Reflector (external symbol) and RedStone (Stellar asset) for XLM and Circle USDC. An external symbol is a reference, without issuer attestation. The local screening policy rejects future prices, prices older than 15 and 60 minutes respectively, or disagreement over 1% of the mean. These are app limits, not provider SLAs. A 1% gap triggers review when exceeded for the USDC peg or a comparable market. Uncovered assets stay unknown. Issuer controls come from matched Horizon asset records. Flags describe powers, never proof of exercise or a safety rating.
+
+### Issuer launch lab
+
+Try [the launch lab](https://depthatlas.xyz/atlas#launch) with USDQ, a 250,000 USDC budget, 5,000 USDC trade, 40% withdrawal and 50 bps limit. Compare the default result with a 5% price loss. Download the PDF or JSON. A price loss affects the hypothetical asset relative to the original target. It is independent of current oracle readings.
+
+Both sides count toward the budget. The model tests a balanced 30 bps constant-product pool against Circle USDC, a 30 bps pool using the recorded XLM/USDC bridge, and (at a target of 1) an illustrative two-coin StableSwap invariant with Ann 200 and a 4 bps output fee. The last case is a model only. No deployment, live Curve quote, supply issuance or redemption is implied. After proportional withdrawal the model scales each normalized side by the square root of the remaining price fraction, reprices at the stressed mark and reserves one output stroop for rounding. This is a stylized price shock, not a simulation of arbitrage or actual stable-pool imbalances.
+
+Both directions must clear the limit against the original price. Whole-USDC binary searches cap capital at the lesser of 1 billion and twice available inventory value, and trade size at 10 million. Rounding can affect boundary estimates. The preferred design uses the lowest estimated stressed capital among current passes. Only the XLM bridge varies with observations. Its pass count resets the hypothetical pool at each available hourly observation. The 12-hour archive has 13 endpoints. Hosted runs request 24, 72 or 168 hours and skip missing endpoints. The report lists the capture IDs used.
+
+### Recording and recovery
+
+The single SQLite writer and the separate book collector run outside the async HTTP runtime. A 185-second job deadline exits the isolated service on a stalled worker. The host restart policy recreates the process and the writer lock fences previous attempts. The collector publishes books before optional context. Public RPC calls are limited to network and ledger reads and unsigned simulations of `decimals`, `lastprice` and `estimate_swap`. Simulation results requesting authorization or restoration are excluded. No transaction is signed or submitted.
+
+If recorded data is unavailable on first load, the dashboard labels a fixed archive and offers **Retry Mainnet**. A later failure pauses the active analysis. The archive never fills historical gaps. A recording interruption occurred between December 18 and 20, 2026. Read the observed versus requested counts before interpreting short windows.
 
 ## Reviewing a treasury decision
 
@@ -139,7 +163,10 @@ With the local server running on its default port, run the integration checks in
 ```sh
 node native/tour_test.cjs
 node native/workspace_test.cjs
+node native/intelligence_test.cjs
 ```
+
+The intelligence check runs the served JavaScript against the running Rust app in a Node VM. It covers the initial archive fallback, route scope, asset coverage, launch report, PDF structure and depeg case. To explicitly test public read-only sources, run `cargo test --release --locked --manifest-path native/Cargo.toml --lib venues::probes -- --ignored --nocapture`. This opt-in probe depends on network and third-party availability.
 
 The optional `node native/atlas_test.cjs 8788` browser suite requires Puppeteer and Edge. Set `EDGE_EXE` to your browser executable outside Windows. It uses an isolated browser profile to check issuer scope, local scenario storage, venue review, mobile widths, PDF generation and the replay.
 
