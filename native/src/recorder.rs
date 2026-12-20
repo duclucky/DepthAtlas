@@ -73,7 +73,13 @@ pub(crate) fn fetch(c: &Client, url: &str, p: &V) -> Res<(V, Option<i64>)> {
     let req = if url == RPC {
         check(matches!(
             p["method"].as_str(),
-            Some("getNetwork" | "getLedgerEntries" | "simulateTransaction")
+            Some(
+                "getNetwork"
+                    | "getLedgerEntries"
+                    | "simulateTransaction"
+                    | "queryEvents"
+                    | "getEvents"
+            )
         ))?;
         c.post(RPC)
             .header("Content-Type", "application/json")

@@ -1,0 +1,38 @@
+name: Rust and browser checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DEPTHATLAS_SEED: ${{ github.run_id }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - name: Rust tests and seeded property checks
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.98.0 --profile minimal --component rustfmt
+          cargo +1.98.0 fmt --manifest-path native/Cargo.toml --check
+          cargo +1.98.0 test --locked --release --manifest-path native/Cargo.toml
+      - name: Verify exports and client logic
+        run: |
+          node --test tests/mainnet_web.cjs
+          node submission/Full-Orbit/evidence/check.cjs
+      - name: Exercise the shipped offline app
+        run: |
+          set -euo pipefail
+          native/target/release/depthatlas --port 8788 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8788/healthz
+          node native/intelligence_test.cjs
+          node native/workspace_test.cjs
+          node native/tour_test.cjs

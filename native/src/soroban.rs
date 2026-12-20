@@ -423,6 +423,7 @@ fn view(c: &Client, id: &str, name: &str, args: Vec<S>) -> Res<(S, i64)> {
             | "base"
             | "get_dy"
             | "get_balances"
+            | "fetch_contract_id"
             | "config"
     ))?;
     let invocation = x::InvokeContractArgs {
@@ -468,6 +469,173 @@ fn view(c: &Client, id: &str, name: &str, args: Vec<S>) -> Res<(S, i64)> {
         pos(&x["latestLedger"])?,
     ))
 }
+// Mainnet root published independently by stellar-registry/ui and its CLI.
+const ROOT: &str = "CDU4M3LDIOUJJ5F3YXKJ4EJEP5VPRPG6N2LJ5HOQIMN7MNGL3NS3EGUY";
+fn resolve(c: &Client, parent: &str, name: &str) -> Res<(String, i64)> {
+    let arg = S::String(name.as_bytes().to_vec().try_into().map_err(|_| "NAME")?);
+    let (v, l) = view(c, parent, "fetch_contract_id", vec![arg])?;
+    Ok((address(&v)?, l))
+}
+// Soroswap core, public/mainnet.contracts.json at 2adfed2.
+const FACTORY_WASM: &str = "5db738b05d9148128a240b0e2c1cb935c2805192bf98a579421aacda364c8dae";
+fn registry_state(name_ok: bool, code: Option<&str>, expected: &str) -> &'static str {
+    if !name_ok || code.is_some_and(|c| c != expected) {
+        "MISMATCH"
+    } else if code.is_none() {
+        "UNAVAILABLE"
+    } else {
+        "MATCH"
+    }
+}
+#[test]
+fn distinguish_unavailable_from_mismatch() {
+    assert_eq!(
+        registry_state(false, Some(FACTORY_WASM), FACTORY_WASM),
+        "MISMATCH"
+    );
+    assert_eq!(registry_state(true, None, FACTORY_WASM), "UNAVAILABLE");
+    assert_eq!(
+        registry_state(true, Some("other"), FACTORY_WASM),
+        "MISMATCH"
+    );
+    assert_eq!(
+        registry_state(true, Some(FACTORY_WASM), FACTORY_WASM),
+        "MATCH"
+    );
+}
+fn registry(c: &Client) -> Res<V> {
+    let mut t = Transport {
+        client: Some(c),
+        rows: vec![],
+        index: 0,
+        ledger: 0,
+        seen: vec![],
+    };
+    t.network()?;
+    let keys = [instance(ROOT)?, instance(FACTORY)?, instance(COINS[0].1)?];
+    let entries = t.entries(&keys)?;
+    let code = |i: usize| -> Res<String> {
+        let Some(S::ContractInstance(v)) = entries.get(&keys[i]) else {
+            return Err("INSTANCE");
+        };
+        Ok(match &v.executable {
+            x::ContractExecutable::Wasm(h) => hex::encode(h.0),
+            x::ContractExecutable::StellarAsset => "STELLAR_ASSET".into(),
+            _ => return Err("EXTERNAL_CODE"),
+        })
+    };
+    let mut rows = vec![];
+    for (i, project, name, expected) in [
+        (1, "soroswap", "factory", FACTORY),
+        (2, "circle", "usdc", COINS[0].1),
+    ] {
+        let mut row = json!({"project":project,"name":name,"expected":expected,"state":"UNAVAILABLE","code":code(i).ok()});
+        if let Ok((sub, l)) = resolve(c, ROOT, project) {
+            row["registry"] = sub.clone().into();
+            if let Ok((actual, n)) = resolve(c, &sub, name)
+                && l.abs_diff(t.ledger) <= 15
+                && n.abs_diff(t.ledger) <= 15
+            {
+                row["resolved"] = actual.clone().into();
+                row["ledger"] = n.into();
+                let expected_code = if i == 1 {
+                    FACTORY_WASM
+                } else {
+                    "STELLAR_ASSET"
+                };
+                row["state"] =
+                    registry_state(actual == expected, code(i).ok().as_deref(), expected_code)
+                        .into();
+                if i == 1 {
+                    row["manifest_revision"] = "2adfed2e30cdc37a9d783509be3f89c84b7a1186".into();
+                    row["manifest_package_version"] = "0.0.2".into();
+                    row["manifest_wasm"] = FACTORY_WASM.into();
+                }
+            }
+        }
+        rows.push(row);
+    }
+    Ok(json!({"root":ROOT,"root_wasm":code(0)?,"ledger":t.ledger,"at":feed::now(),"rows":rows}))
+}
+fn bell_at(v: &V, now: i64) -> Res<V> {
+    let h = x::LedgerHeader::from_xdr_base64(strv(&v["header_xdr"])?, limits())
+        .map_err(|_| "HEADER")?;
+    let hash = hex::encode(Sha256::digest(h.to_xdr(limits()).map_err(|_| "XDR")?));
+    let s = h.scp_value.close_time.0;
+    check(
+        h.ledger_version >= 30
+            && v["protocol_version"] == h.ledger_version
+            && v["hash"] == hash
+            && v["sequence"] == h.ledger_seq,
+    )?;
+    let ms = match &h.scp_value.ext {
+        x::StellarValueExt::SignedMs(x) => Some(x.close_time_ms.0),
+        x::StellarValueExt::EmptyTxSetMs(x) => Some(x.close_time_ms.0),
+        _ => None,
+    };
+    let text = time_ms(&v["closed_at"])?;
+    check(
+        text / 1000 == s as i128
+            && ms.is_none_or(|n| {
+                n / 1000 == s
+                    && (strv(&v["closed_at"]).is_ok_and(|a| a.len() == 20) || text == n as i128)
+            }),
+    )?;
+    let close = ms.unwrap_or(s.checked_mul(1000).ok_or("TIME")?);
+    check(close <= now as u64 && now as u64 - close <= 120000)?;
+    Ok(
+        json!({"at":now,"ledger":h.ledger_seq,"protocol":h.ledger_version,"hash":hash,"close_ms":close,"precision":if ms.is_some(){"MILLISECOND"}else{"SECOND"}}),
+    )
+}
+pub(crate) fn protocol_evidence(c: &Client, seq: i64) -> V {
+    let header = fetch(c, &format!("{H}ledgers/{seq}"), &V::Null)
+        .and_then(|(v, _)| {
+            check(v["sequence"] == seq)?;
+            bell_at(&v, feed::now())
+        })
+        .ok();
+    let registry = registry(c).ok();
+    json!({"bell":header,"registry":registry})
+}
+#[test]
+fn reject_tampered_header() {
+    let mut h = x::LedgerHeader {
+        ledger_seq: 10,
+        ledger_version: 30,
+        ..Default::default()
+    };
+    h.scp_value.close_time = x::TimePoint(1797806536);
+    h.scp_value.ext = x::StellarValueExt::SignedMs(x::StellarValueSignedMsValue {
+        close_time_ms: x::TimePointMs(1797806536818),
+        ..Default::default()
+    });
+    let mut v = json!({"hash":hex::encode(Sha256::digest(h.to_xdr(limits()).unwrap())),"header_xdr":h.to_xdr_base64(limits()).unwrap(),"closed_at":"2026-12-20T22:42:16Z","sequence":10,"protocol_version":30});
+    let at = 1797806536900;
+    assert_eq!(bell_at(&v, at).unwrap()["close_ms"], 1797806536818i64);
+    assert!(bell_at(&v, at - 1000).is_err());
+    assert!(bell_at(&v, at + 120001).is_err());
+    v["closed_at"] = "2026-12-20T22:42:16.812Z".into();
+    assert!(bell_at(&v, at).is_err());
+    v["closed_at"] = "2026-12-20T22:42:16.818Z".into();
+    assert!(bell_at(&v, at).is_ok());
+    v["hash"] = "unrelated".into();
+    assert!(bell_at(&v, at).is_err());
+}
+#[test]
+#[ignore = "public Mainnet registry resolution and header"]
+fn registry_probe() {
+    let c = client().unwrap();
+    let seq = pos(&fetch(&c, H, &V::Null).unwrap().0["history_latest_ledger"]).unwrap();
+    let v = protocol_evidence(&c, seq);
+    eprintln!("{v}");
+    assert_eq!(v["bell"]["ledger"], seq);
+    assert!(
+        arr(&v["registry"]["rows"])
+            .iter()
+            .all(|r| r["state"] == "MATCH")
+    );
+}
+
 fn identity(c: &Client) -> Res<()> {
     let r = fetch(
         c,
@@ -633,7 +801,7 @@ pub(crate) fn quotes(c: &Client, slot: i64) -> Res<V> {
 }
 
 pub(crate) const CURVE_FACTORY: &str = "CC2DWZ5RDSC5BZKEDQ5BABNUATX5EFJ4GCOENDXULEDVBHH2OKXFKYS5";
-const COINS: [(&str, &str); 5] = [
+pub(crate) const COINS: [(&str, &str); 5] = [
     (
         "USDC",
         "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
@@ -655,7 +823,7 @@ const COINS: [(&str, &str); 5] = [
         "CAA56M3OKR2IHHJB4ZAUPAJDYOGFXSVYN6NFJGN7PJN4NUMRKSDFABYI",
     ),
 ];
-const CURVE: [(&str, &[usize]); 4] = [
+pub(crate) const CURVE: [(&str, &[usize]); 4] = [
     (
         "CDBO7EYIJEORR5OFQ6S7CD53GLJXSQIKKABDIXDPGYRCINOXDHK35NJQ",
         &[1, 0],
@@ -736,7 +904,7 @@ fn curve_read(c: &Client, id: &str, indices: &[usize], slot: i64) -> Res<V> {
             }
         }
     }
-    check(!quotes.is_empty())?;
+
     Ok(
         json!({"contract":id,"factory":CURVE_FACTORY,"config_ledger":first,"balance_ledger":seq,"ledger":last,"at":feed::now(),"coins":coins,"quotes":quotes}),
     )
@@ -779,23 +947,22 @@ pub(crate) fn curve_review(extra: &V, slot: i64, src: &V) -> V {
                         && last >= balance
                         && last - first <= 12
                         && p["quotes"].as_array().is_some_and(|quotes| {
-                            !quotes.is_empty()
-                                && quotes.iter().all(|q| {
-                                    q["ledger"]
-                                        .as_i64()
-                                        .is_some_and(|l| (balance..=last).contains(&l))
-                                        && matches!(q["input"].as_u64(), Some(1 | 100))
-                                        && q["from"] != q["to"]
-                                        && ["from", "to"]
-                                            .iter()
-                                            .all(|side| ids.iter().any(|&i| q[*side] == COINS[i].0))
-                                        && amount(
-                                            &q["output"],
-                                            dec("0.0000001"),
-                                            dec("922337203685.4775807"),
-                                        )
-                                        .is_ok()
-                                })
+                            quotes.iter().all(|q| {
+                                q["ledger"]
+                                    .as_i64()
+                                    .is_some_and(|l| (balance..=last).contains(&l))
+                                    && matches!(q["input"].as_u64(), Some(1 | 100))
+                                    && q["from"] != q["to"]
+                                    && ["from", "to"]
+                                        .iter()
+                                        .all(|side| ids.iter().any(|&i| q[*side] == COINS[i].0))
+                                    && amount(
+                                        &q["output"],
+                                        dec("0.0000001"),
+                                        dec("922337203685.4775807"),
+                                    )
+                                    .is_ok()
+                            })
                         })
                 })
                 && p["coins"].as_array().is_some_and(|cs| {
@@ -813,7 +980,7 @@ pub(crate) fn curve_review(extra: &V, slot: i64, src: &V) -> V {
                 })
         })
         .collect::<Vec<_>>();
-    json!({"mode":"MAINNET_REFERENCE_ONLY","method":"get_dy","tracked":CURVE.len(),"pools":matched,"execution_authorized":false})
+    json!({"comparison":stable::compare(&matched),"mode":"MAINNET_REFERENCE_ONLY","method":"get_dy","tracked":CURVE.len(),"pools":matched,"execution_authorized":false})
 }
 #[test]
 fn reject_unmatched_curve_observations() {

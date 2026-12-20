@@ -311,6 +311,116 @@ pub(crate) fn timely(v: &V, slot: i64, source: &V) -> bool {
         && obs.abs_diff(at) <= 120000
         && n.abs_diff(l) <= 30
 }
+// Compare independent buy and sell probes. A deposit can only improve the
+// native source on this market. A simple alternate path cannot cross this edge.
+// Cache each static split once so sweeping the entire budget never re-walks books.
+fn min_slices(
+    g: &fire::Grid,
+    i: usize,
+    sources: &[Source],
+    before: &V,
+    exit: i64,
+) -> Option<usize> {
+    let m = g.markets[i];
+    let q = (g.args.trade / m.quote).down();
+    let a = (q / m.price).down();
+    if a <= d(0) || q <= d(0) {
+        return None;
+    }
+    let probes = [
+        ("buy", q, q / m.price, true),
+        ("sell", a, a * m.price, false),
+    ]
+    .map(|(side, input, expected, buy)| {
+        let mut parts = vec![(input, d(0))];
+        for p in 1..10 {
+            let chunk = (input * d(p) / d(10)).down();
+            if let Some(other) = sources
+                .iter()
+                .skip(1)
+                .filter_map(|s| s.out(chunk, buy))
+                .max()
+            {
+                parts.push((input - chunk, other));
+            }
+        }
+        (before[side]["passes"] == true, expected, buy, parts)
+    });
+    (0..=fire::N).find(|&n| {
+        let pool = Source::Native(m.pool.change(g.table[i][n], d(100 - exit) / d(100), d(1)));
+        probes.iter().all(|(ok, expected, buy, parts)| {
+            *ok || parts.iter().any(|(x, y)| {
+                pool.out(*x, *buy)
+                    .is_some_and(|v| bps(v + *y, *expected) <= g.args.target)
+            })
+        })
+    })
+}
+fn distribute(mut needs: Vec<(usize, D, usize)>) -> [usize; 9] {
+    needs.sort();
+    let mut left = fire::N;
+    let mut units = [0; 9];
+    for (n, _, i) in needs {
+        if n <= left {
+            units[i] = n;
+            left -= n
+        }
+    }
+    units
+}
+fn allocate(frame: &V, graph: &mut [Edge], rows: &[V], args: Args, exit: i64) -> V {
+    let grid = fire::Grid::new(frame, args);
+    let mut needs = vec![];
+    let mut minimum = [None; 9];
+    let mut planned = d(0);
+    for r in rows {
+        let i = KEYS.iter().position(|k| r["pair_id"] == *k).unwrap();
+        let m = grid.markets[i];
+        planned = planned + val(&r["planned_usdc"]);
+        if let Some(n) = min_slices(&grid, i, &graph[i].sources, &r["routes"], exit) {
+            minimum[i] = Some(n);
+            needs.push((n, m.spend(grid.table[i][n]), i));
+        }
+    }
+    let u = distribute(needs);
+    let mut spent = d(0);
+    for i in 0..9 {
+        let m = grid.markets[i];
+        let deposit = grid.table[i][u[i]];
+        spent = spent + m.spend(deposit);
+        graph[i].sources[0] = Source::Native(m.pool.change(deposit, d(100 - exit) / d(100), d(1)));
+    }
+    if spent > args.budget {
+        return V::Null;
+    }
+    let mut result = vec![];
+    let mut via = std::collections::BTreeMap::<String, usize>::new();
+    for r in rows {
+        let i = KEYS.iter().position(|k| r["pair_id"] == *k).unwrap();
+        let e = &graph[i];
+        let m = grid.markets[i];
+        let add = grid.table[i][u[i]];
+        let q = (args.trade / m.quote).down();
+        let a = (q / m.price).down();
+        let buy = route(graph, &e.quote, &e.base, q, q / m.price, args.target);
+        let sell = route(graph, &e.base, &e.quote, a, a * m.price, args.target);
+        for side in [&buy, &sell] {
+            if let Some(legs) = side["legs"].as_array() {
+                for l in legs.iter().skip(1) {
+                    *via.entry(key(&l["from"]).to_string()).or_default() += 1;
+                }
+            }
+        }
+        let passes = buy["passes"] == true && sell["passes"] == true;
+        let prior = r["routes"]["buy"]["passes"] == true && r["routes"]["sell"]["passes"] == true;
+        result.push(json!({"pair_id":KEYS[i],"units":u[i],"minimum_units_before_other_deposits":minimum[i],
+     "original_usdc":r["planned_usdc"],"allocated_usdc":m.spend(add).fixed(),"base":add.x.fixed(),"quote":add.quote.fixed(),
+     "prior":prior,"passes":passes,"buy":buy,"sell":sell}));
+    }
+    json!({"method":"ROUTE_COVERAGE_90","spent_usdc":spent.fixed(),"unused_usdc":(args.budget-spent).fixed(),
+  "original_usdc":planned.fixed(),"before":result.iter().filter(|r|r["prior"]==true).count(),
+  "after":result.iter().filter(|r|r["passes"]==true).count(),"bridge_uses":via,"rows":result,"execution_authorized":false})
+}
 pub(crate) fn analyze(
     frame: &V,
     book: &V,
@@ -321,7 +431,7 @@ pub(crate) fn analyze(
     exit: i64,
 ) -> V {
     let pairs = scan::edges();
-    let graph = KEYS
+    let mut graph = KEYS
         .iter()
         .enumerate()
         .map(|(i, &k)| {
@@ -384,7 +494,7 @@ pub(crate) fn analyze(
         .collect::<Vec<_>>();
     let mut review = d(0);
     let mut counts = [0; 2];
-    for r in rows {
+    for r in rows.iter_mut() {
         let k = key(&r["pair_id"]).to_string();
         let i = KEYS.iter().position(|x| x == &k).unwrap();
         let v = &frame["markets"][&k];
@@ -445,7 +555,8 @@ pub(crate) fn analyze(
         .into();
         r["routes"] = routes;
     }
-    json!({"buy_pass":counts[0],"sell_pass":counts[1],"review_usdc":review.fixed(),"scenario":"ALL_NATIVE_WITHDRAWAL","hop_limit":3,"split_step_pct":10})
+    let allocation = allocate(frame, &mut graph, rows, args, exit);
+    json!({"allocation":allocation,"buy_pass":counts[0],"sell_pass":counts[1],"review_usdc":review.fixed(),"scenario":"ALL_NATIVE_WITHDRAWAL","hop_limit":3,"split_step_pct":10})
 }
 
 pub(crate) const AQUA_HASH: &str =
@@ -476,6 +587,60 @@ mod tests {
         ax["at"] = json!(420011);
         assert!(!timely(&ax, 300000, &src));
         assert!(!timely(&ax, 600000, &src));
+    }
+    #[test]
+    fn fuzz_minimum_slices_against_all_subsets() {
+        let mut seed = 7021u64;
+        for _ in 0..2048 {
+            let needs: [usize; 9] = std::array::from_fn(|_| {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                ((seed >> 35) % 92) as usize
+            });
+            let u = distribute(
+                needs
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &n)| (n, d(n as i64), i))
+                    .collect(),
+            );
+            let hits = (0..9).filter(|&i| u[i] == needs[i]).count();
+            assert!(u.iter().sum::<usize>() <= fire::N);
+            for mask in 0..512usize {
+                if mask.count_ones() as usize > hits {
+                    assert!(
+                        (0..9)
+                            .filter(|i| mask & (1 << i) != 0)
+                            .map(|i| needs[i])
+                            .sum::<usize>()
+                            > fire::N
+                    )
+                }
+            }
+        }
+    }
+    #[test]
+    fn move_budget_to_remaining_shortfalls() {
+        let u = distribute(vec![
+            (55, d(10), 0),
+            (45, d(9), 1),
+            (45, d(9), 2),
+            (0, d(0), 3),
+        ]);
+        assert_eq!(&u[..4], &[0, 45, 45, 0]);
+        let g = fire::Grid::new(
+            &DATA["frames"][3],
+            Args {
+                budget: d(100000),
+                trade: d(100),
+                target: d(100),
+                robust: false,
+            },
+        );
+        let ok = json!({"buy":{"passes":true},"sell":{"passes":true}});
+        assert_eq!(min_slices(&g, 0, &[], &ok, 50), Some(0));
+        let mut fail = ok.clone();
+        fail["sell"]["passes"] = false.into();
+        assert_ne!(min_slices(&g, 0, &[], &fail, 99), Some(0));
     }
     #[test]
     fn splitting_and_paths() {

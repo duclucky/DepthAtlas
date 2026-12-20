@@ -87,12 +87,26 @@ fn supplement(slot: i64) -> Res<()> {
     let root = fetch(&c, H, &V::Null)?.0;
     check(root["network_passphrase"] == NETWORK)?;
     let value = std::thread::scope(|scope| {
+        let proof = scope.spawn(|| {
+            soroban::protocol_evidence(
+                &c,
+                root["history_latest_ledger"].as_i64().unwrap_or_default(),
+            )
+        });
         let paths = scope.spawn(|| routes::collect(&c, slot));
         let axis = scope.spawn(|| routes::axes(&c, slot));
         let aqua = scope.spawn(|| soroban::aqua_checks(&c, slot).unwrap_or_default());
         let risk = scope.spawn(|| risk::collect(&c, slot));
         let curve = scope.spawn(|| soroban::curve(&c, slot).unwrap_or_default());
-        json!({"slot":slot,"network":NETWORK,"paths":paths.join().unwrap_or_default(),"axis":axis.join().unwrap_or_default(),"aqua":aqua.join().unwrap_or_default(),"risk":risk.join().unwrap_or_default(),"curve":curve.join().unwrap_or_default()})
+        let aq = aqua.join().unwrap_or_default();
+        let activity = {
+            events::observe(
+                &c,
+                root["history_latest_ledger"].as_i64().unwrap_or_default(),
+                &aq,
+            )
+        };
+        json!({"activity":activity,"proof":proof.join().unwrap_or_default(),"slot":slot,"network":NETWORK,"paths":paths.join().unwrap_or_default(),"axis":axis.join().unwrap_or_default(),"aqua":aq,"risk":risk.join().unwrap_or_default(),"curve":curve.join().unwrap_or_default()})
     });
     check(feed::now() - slot < STEP)?;
     let name = context_path(slot);
@@ -387,7 +401,14 @@ pub fn compare(frame: &V, plan: &V, args: Args, exit: i64, hosted: bool) -> V {
         V::Null
     };
     let paths = routes::analyze(frame, &data, &extra, slot, &mut rows, args, exit);
-    json!({"curve":soroban::curve_review(&extra,slot,&proof["sources"]["xlm-usdc"]),"risk":risk::review(frame,&extra,&data,slot,hosted),"paths":paths,"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
+    let evidence = |x: &V| {
+        if routes::timely(x, slot, &proof["sources"]["xlm-usdc"]) {
+            x.clone()
+        } else {
+            V::Null
+        }
+    };
+    json!({"activity":evidence(&extra["activity"]),"registry":evidence(&extra["proof"]["registry"]),"bell":evidence(&extra["proof"]["bell"]),"curve":soroban::curve_review(&extra,slot,&proof["sources"]["xlm-usdc"]),"risk":risk::review(frame,&extra,&data,slot,hosted),"paths":paths,"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
     "review_capital_usdc":overlap.fixed(),"historical_replay":false,"execution_authorized":false})
 }
 

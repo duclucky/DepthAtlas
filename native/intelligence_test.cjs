@@ -41,6 +41,21 @@ const read=async path=>(await fetch(base+path)).text();
  await run(await read('/brief.js'));await env.ready;
  assert.equal(get('paths').querySelectorAll('button').length,9,get('state').textContent);
  assert.equal(run('scan.venue_review.risk.assets.length'),9);
+ const v=run('scan.venue_review'),fund=v.paths.allocation;
+ assert.equal(fund.rows.length,9);
+ assert.equal(fund.execution_authorized,false);
+ assert.equal(fund.after,fund.rows.filter(r=>r.buy?.passes&&r.sell?.passes).length);
+ assert(fund.rows.reduce((s,r)=>s+r.units,0)<=90);
+ assert(Math.abs(Number(fund.spent_usdc)+Number(fund.unused_usdc)-Number(run('config.budget_usdc')))<1e-6);
+ assert.equal(v.curve.comparison.directions.length,16);
+ assert.equal(v.curve.comparison.allocation_eligible,false);
+ if(v.activity?.state==='COMPLETE'){
+  assert.equal(v.activity.max-v.activity.min+1,360);
+  assert.equal(Object.values(v.activity.counts).flatMap(x=>Object.values(x)).reduce((a,b)=>a+b,0),v.activity.events);
+ }
+ if(v.bell)assert(v.bell.hash.length===64&&v.bell.protocol>=30);
+ if(v.registry)assert(v.registry.rows.every(r=>r.state!=='MATCH'||r.resolved===r.expected));
+ assert(get('network-evidence')&&get('capital-network'));
  const launch=()=>get('launch-form').onsubmit({preventDefault(){}});
  await launch();
  assert.equal(get('l-output').querySelectorAll('details').length,3,get('l-note').textContent);

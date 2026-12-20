@@ -27,6 +27,11 @@
 /web/*
 !/.gitignore
 !/.gitattributes
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/verify.yml
 !/README.md
 !/native/.gitignore
 !/native/Cargo.toml

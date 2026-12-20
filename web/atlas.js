@@ -316,6 +316,71 @@ function shortAsset(id){
  const [code,issuer]=id.split(':');
  return asset({code,issuer});
 }
+function networkEvidence(root,v){
+ const box=add(root,'section');box.id='network-evidence';
+ add(box,'div','STELLAR  /  SOURCE CHECKS','kicker');
+ add(box,'h3','Ledger and contract identity');
+ const b=v.bell,g=v.registry;
+ if(b){
+  add(box,'p','Protocol '+b.protocol+' · ledger '+b.ledger+' · '+new Date(b.close_ms).toISOString()+' · '+b.precision.toLowerCase()+' precision');
+  const a=add(box,'a','Inspect matching ledger header ↗');
+  a.href='https://horizon.stellar.org/ledgers/'+b.ledger;a.target='_blank';a.rel='noopener noreferrer';
+ }else add(box,'p','No matched ledger header for this recording.','hint');
+ if(g){
+  const d=add(box,'details',null,'route-card');
+  add(d,'summary','Stellar Registry · '+g.rows.filter(r=>r.state==='MATCH').length+' / '+g.rows.length+' addresses matched');
+  add(d,'p','Root '+g.root+' · ledger '+g.ledger);
+  for(const r of g.rows){
+   add(d,'strong',r.project+'/'+r.name+' · '+r.state,r.state==='MISMATCH'?'miss':'');
+   if(r.manifest_revision){
+    const ref=add(d,'a',' Soroswap manifest · source package '+r.manifest_package_version+' ↗');
+    ref.href='https://github.com/soroswap/core/blob/'+r.manifest_revision+'/public/mainnet.contracts.json';ref.target='_blank';ref.rel='noopener noreferrer';
+   }
+   add(d,'p','Expected '+r.expected+' · resolved '+(r.resolved||'unavailable'));
+   add(d,'p','Observed code at the expected address · '+(r.code||'unavailable'),'hint');
+  }
+  add(d,'small','Match checks the address and expected executable. The source package version is taken from the public repository. Independent rebuild and security audit are outside this check.');
+ }else add(box,'p','No matched registry observation.','hint');
+ const a=v.activity;
+ add(box,'h3','Soroban pool activity');
+ if(!a||a.state!=='COMPLETE'){
+  add(box,'p',a?a.method+' · '+a.state+' · no activity count available.':'No activity sample for this recording.','hint');return;
+ }
+ if(a.method==='getEvents')add(box,'p','queryEvents unavailable · getEvents fallback covers the latest 360 sampled ledgers within this RPC’s retention window. Earlier history is excluded.','hint');
+ add(box,'p',a.method+' · ledgers '+a.min+'–'+a.max+' · '+a.events+' contract events. These counts measure activity, not trade volume. Each window is independent.');
+ const cols=['Contract','Swaps','Deposits','Withdrawals','Other'];
+ tableRow(box,cols);
+ for(const [id,c] of Object.entries(a.counts)){
+  const name=v.curve?.pools?.find(p=>p.contract===id)?.coins.map(x=>x.symbol).join(' / ');
+  const line=tableRow(box,cols,[(name||'Pool')+' · '+id.slice(0,6)+'…',String(c.swap),String(c.deposit),String(c.withdraw),String(c.other)]);
+  line.title=id;
+ }
+}
+function stablePanel(box,comparison){
+ if(!comparison)return;
+ const covered=comparison.directions.filter(r=>r.output!=null);
+ add(box,'h3',covered.length+' / '+comparison.directions.length+' size and direction checks have quotes');
+ const form=add(box,'div',null,'actions periods');
+ const field=(title,options)=>{
+  const l=add(form,'label',title);const el=add(l,'select');
+  for(const [value,text] of options)el.add(new Option(text,value));
+  el.value=String(options[0][0]);return el;
+ };
+ const size=field('Input size',[[1,'1 unit'],[100,'100 units']]);
+ const shock=field('Output token depeg',comparison.shocks_pct.map(n=>[n,n+'%']));
+ const list=add(box,'div');
+ const draw=()=>{
+  list.replaceChildren();
+  const cols=['Direction','Best output','Pool','Loss · bps','Reverse'];
+  tableRow(list,cols);
+  for(const r of comparison.directions.filter(x=>x.input===Number(size.value))){
+   const i=comparison.shocks_pct.indexOf(Number(shock.value));
+   tableRow(list,cols,[r.from+' → '+r.to,r.output??'Unavailable',r.contract?r.contract.slice(0,6)+'…':'—',r.loss_bps?.[i]??'—',r.output==null?'—':r.two_sided?'Available':'Missing']);
+  }
+ };
+ size.onchange=shock.onchange=draw;draw();
+ add(box,'p','Each direction selects the largest matching output at this size. Loss assumes initial 1:1 parity within USD or EUR and discounts only the output value. Negative loss means a premium. Reverse checks use the same input size. No price oracle or guaranteed fill.','hint');
+}
 function curvePanel(root,v){
  const box=add(root,'section');box.id='curve';
  add(box,'div','CURVE  /  STABLESWAP','kicker');
@@ -323,14 +388,17 @@ function curvePanel(root,v){
  if(!v?.pools?.length){
   add(box,'p',archived?'The fixed archive has no Curve observations.':'No matching Curve observation for this recording.');return;
  }
- add(box,'p',v.pools.length+' of '+v.tracked+' tracked pools returned contract quotes. Each read uses 1 or 100 units of the source token. These markets sit outside the nine-pair allocation.');
+ add(box,'p',v.pools.length+' of '+v.tracked+' tracked pools returned verified balances. Each read uses 1 or 100 units of the source token. These markets sit outside the nine-pair allocation.');
  add(box,'p','Amounts come from unsigned get_dy simulations. Missing quotes may reflect an imbalanced pool or unavailable data. Each direction is sampled separately. No exchange or execution guarantee.','hint');
+ stablePanel(box,v.comparison);
  for(const p of v.pools){
   const card=add(box,'details',null,'route-card');
   const pair=p.coins.map(c=>c.symbol).join(' / ');
   add(card,'summary',pair+' · '+p.contract.slice(0,6)+'…'+p.contract.slice(-5)+' · '+p.quotes.length+' quotes');
   const link=add(card,'a','Inspect contract ↗');link.href='https://stellar.expert/explorer/public/contract/'+p.contract;link.target='_blank';link.rel='noopener noreferrer';
   add(card,'p','Balance ledger '+p.balance_ledger+' · '+time(p.at)+' · '+p.coins.map(c=>c.reserve+' '+c.symbol).join(' + '));
+  const w=v.comparison?.balances.find(x=>x.contract===p.contract);
+  if(w)add(card,'p','Reserve mix at parity · '+w.weights.map(c=>c.coin+' '+Number(c.share_pct).toFixed(2)+'%').join(' / '),'hint');
   const heads=['Source','Input','Destination','Output','Ledger'];
   tableRow(card,heads);
   for(const a of p.coins)for(const b of p.coins)if(a!==b)for(const size of [1,100]){
@@ -338,6 +406,22 @@ function curvePanel(root,v){
    tableRow(card,heads,[a.symbol,size,b.symbol,q?.output??'Unavailable',q?.ledger??'—']);
   }
  }
+}
+function routeFunding(root,p){
+ if(!p)return;
+ const section=add(root,'section');section.id='capital-network';
+ add(section,'div','MULTI-VENUE  /  CAPITAL','kicker');
+ add(section,'h3',p.after+' of '+p.rows.length+' markets clear both directions');
+ add(section,'p','Using '+money(p.spent_usdc)+' USDC leaves '+money(p.unused_usdc)+' USDC in reserve. '+p.before+' markets passed before funding. The selected native plan allocates '+money(p.original_usdc)+' USDC.');
+ add(section,'p','Independent coverage scenario · same budget and withdrawal. We fund the cheapest shortfalls in 90 budget slices and retest all paths together. External depth stays fixed. Each trade runs separately. The native plan and historical scores retain their own objective.','hint');
+ const cols=['Market','Native plan','Route plan','Buy · bps','Sell · bps'];
+ tableRow(section,cols);
+ const fmt=s=>s?s.cost_bps+(s.passes?' ✓':' ×'):'Unavailable';
+ for(const r of p.rows)tableRow(section,cols,[label(market(r.pair_id)),money(r.original_usdc),money(r.allocated_usdc),fmt(r.buy),fmt(r.sell)]);
+ const bridges=Object.entries(p.bridge_uses).map(([id,n])=>shortAsset(id)+' × '+n);
+ if(bridges.length)add(section,'p','Intermediate assets across buy and sell paths · '+bridges.join(' · '),'hint');
+ const details=add(section,'details',null,'route-card');add(details,'summary','Inspect post-funding paths');
+ for(const r of p.rows)for(const k of ['buy','sell'])add(details,'p',label(market(r.pair_id))+' · '+k+' · '+(r[k]?.legs.map(l=>shortAsset(l.from)+' → '+shortAsset(l.to)+' via '+l.venue).join(' / ')||'No path'));
 }
 function intelligence(){
  const root=$('paths'),v=scan.venue_review,p=v.paths,risk=v.risk;
@@ -372,7 +456,9 @@ function intelligence(){
  }
  add(root,'div',null,'route-card').id='route-card';
  root.querySelector('button')?.click();
+ routeFunding(root,p.allocation);
  curvePanel(root,v.curve);
+ networkEvidence(root,v);
  add(root,'div','ASSET RISK  /  USD','kicker');
  add(root,'h3','Can the pool price be cross-checked?');
  add(root,'p',risk.assets.filter(a=>a.state==='AGREED').length+' / '+risk.assets.length+' assets have two accepted USD prices. '+(risk.as_of_ms?'Checked '+time(risk.as_of_ms)+'.':'Archive has no paired oracle observations.'));
@@ -508,7 +594,7 @@ async function run(auto=false,first=false){
   else if(here.hash.startsWith('#issuer='))here.hash='';
   history.replaceState(null,'',here);
   render();
-  if(['#treasury','#paths','#launch','#curve'].includes(location.hash)&&!auto)$(location.hash.slice(1)).scrollIntoView();
+  if(['#treasury','#paths','#launch','#curve','#network-evidence','#capital-network'].includes(location.hash)&&!auto)$(location.hash.slice(1)).scrollIntoView();
   $('state').textContent=(archived?'Archived example':'Stellar Mainnet · recorded')+' · '+time(scan.frame.observed_ms);
   $('state').className=archived?'':'ok';$('message').textContent='';
   $('fallback').hidden=archived;$('period').hidden=archived;
