@@ -77,6 +77,7 @@ pub fn report_at(at: &V, kind: &str, p: &V, mut body: V) -> V {
     seal(body)
 }
 
+mod gates;
 pub mod history;
 pub mod recorder;
 mod soroban;

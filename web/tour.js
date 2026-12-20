@@ -9,10 +9,10 @@
  const pct=v=>fmt(v,2)+'%';
  const date=ms=>new Date(ms).toISOString().slice(0,16).replace('T',' ')+' UTC';
  const mm=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
- const chapters=['Find the risk','Stress the pools','Allocate capital','Check the evidence'];
- const starts=[0,16,38,64],exits=[0,10,25,50,75,90],methods=['depthatlas','equal','tvl','volume'];
+ const chapters=['Find the risk','Stress the pools','Allocate capital','Check the evidence','Inspect routes'];
+ const starts=[0,16,38,64,75],exits=[0,10,25,50,75,90],methods=['depthatlas','equal','tvl','volume'];
  const title={depthatlas:'DepthAtlas',equal:'Equal split',tvl:'Pool value',volume:'Trade volume'};
- let time=0,started=null,frame=0,chapter=-1,exit=50,method='depthatlas',asset='AQUA',pool='aqua-usdc',data;
+ let routePair='aqua-usdc',time=0,started=null,frame=0,chapter=-1,exit=50,method='depthatlas',asset='AQUA',pool='aqua-usdc',data;
  const active=()=>started!==null;
  const code=n=>n.asset.code==='USDC'?(n.id===data.graph.root?'Circle USDC':'USDC · GCBY'):n.asset.code;
  const label=k=>k==='usdc-usdc'?'USDC / USDC*':k.split('-').map(a=>a==='yxlm'?'yXLM':a==='usdx'?'USDx':a.toUpperCase()).join(' / ');
@@ -21,6 +21,10 @@
       d.network_called!==false||d.engine!=='Rust'||d.policy_id!=='quotehive-stellar-freshness-v2'||!/^([0-9a-f]{64})$/.test(d.report_id)||
       d.trade_usdc!=='100'||d.target_bps!=='100'||d.budget_usdc!=='100000'||d.graph.nodes.length!==9||d.graph.edges.length!==9||
       d.anchors.length!==13||d.graph.end_ms!==d.archive.observed_ms||d.history.length!==6||d.cases.length!==6)return false;
+   const r=d.routes?.plan;
+   if(!r||r.execution_authorized!==false||d.routes.exit_pct!==50||r.rows.length!==9||r.before!==r.rows.filter(v=>v.prior).length||
+      r.after!==r.rows.filter(v=>v.buy?.passes&&v.sell?.passes).length||Math.abs(r.rows.reduce((n,v)=>n+Number(v.allocated_usdc),0)-Number(r.spent_usdc))>0.000001||
+      Math.abs(Number(r.spent_usdc)+Number(r.unused_usdc)-100000)>0.000001||!r.rows.every((v,i)=>v.pair_id===d.graph.edges[i].pair_id&&v.passes===(v.buy.passes&&v.sell.passes)))return false;
    return exits.every((e,i)=>{
      const c=d.cases[i],h=d.history[i];
      const count=k=>c.rows.filter(x=>Number(x[k])<=100).length;
@@ -108,7 +112,7 @@
    const visual=$('tour-visual'),actions=$('tour-choices'),insight=$('tour-insight');
    visual.replaceChildren();actions.replaceChildren();insight.replaceChildren();
    for(const [i,b] of [...$('chapters').children].entries())b.setAttribute('aria-current',i===chapter?'step':'false');
-   put('tour-kicker',['01   /   STELLAR LIQUIDITY','02   /   WITHDRAWAL TEST','03   /   RECOVERY PLAN','04   /   HISTORICAL REPLAY'][chapter]);
+   put('tour-kicker',['01   /   STELLAR LIQUIDITY','02   /   WITHDRAWAL TEST','03   /   RECOVERY PLAN','04   /   HISTORICAL REPLAY','05   /   MAINNET ROUTES'][chapter]);
    const metric=(big,text)=>insight.append(el('strong',big),el('span',text));
    function choices(items,selected,set){
      for(const [k,name] of items){
@@ -138,18 +142,37 @@
      const q=method==='depthatlas';
      metric((q?c.covered:c.equal)+' / 9','on target with '+fmt(q?c.spent_usdc:100000)+' USDC '+(q?'modeled spend. Equal split covers '+c.equal+'.':'allocated. DepthAtlas covers '+c.covered+'.'));
      matrix(visual,c,true);
-   }else{
+   }else if(chapter===3){
      put('tour-title','Would it hold up one hour later?');
-     put('tour-copy','Each hour, Rust allocates using only earlier observations. It tests each plan on the next reserves at the same '+exit+'% withdrawal. These are simulated costs, not returns.');
+     put('tour-copy','Each hour, Rust allocates using only earlier observations. It tests each plan on the next reserves at the same '+exit+'% withdrawal. Costs are simulated.');
      put('chart-heading','Checks within the 1% limit');put('chart-scope','12 hourly windows');
      const link=el('a','Explore all nine markets ↗','primary');link.href='/#decisions';actions.append(link);
      metric(pct(h.summary[0].pass_pct),'passed with DepthAtlas vs '+pct(h.summary[1].pass_pct)+' with equal funding.');
      chart(visual,h);
+   }else{
+    const x=data.routes,r=x.plan,view=r.rows.find(i=>i.pair_id===routePair);
+    put('tour-kicker','05   /   MAINNET ROUTES   /   FIXED CASE');
+    put('tour-title','Can another path free up capital?');
+    put('tour-copy','In a separate 50% withdrawal example, Aquarius handles the AQUA purchase. The return path splits through XLM. The model can now fund AQUA / BLND instead.');
+    put('chart-heading','Capital by market');put('chart-scope','100,000 USDC cap');
+    actions.setAttribute('aria-label','Inspect a route decision');
+    choices(['aqua-usdc','aqua-blnd','aqua-lsp'].map(k=>[k,label(k)]),routePair,k=>{routePair=k;});
+    metric(r.before+' → '+r.after+' / 9','within the cost limit after '+fmt(r.spent_usdc,2)+' USDC of simulated deposits.');
+    const box=el('div','','route-scene');
+    const item=(name,value,css='')=>{const line=el('div','',css);line.append(el('span',name),el('strong',value));box.append(line)};
+    item(label(routePair),view.passes?'Within 1%':'Above 1%','route-name');
+    item('Native plan',fmt(view.original_usdc,2)+' USDC');
+    item('With routing',fmt(view.allocated_usdc,2)+' USDC','highlight');
+    item('Buy / sell cost',fmt(view.buy.cost_bps,2)+' / '+fmt(view.sell.cost_bps,2)+' bps');
+    item('Total reserve',fmt(r.unused_usdc,2)+' USDC');
+    visual.append(box);
+    note('Ledger '+x.ledger,routePair==='aqua-usdc'?'Already covered. The sale splits 70% Aquarius and 30% native, then uses SDEX.':routePair==='aqua-blnd'?'The additional deposit brings both directions under the ceiling.':'Even this plan leaves one pair outside the target.');
+    const link=el('a','Try the current plan ↗','primary');link.href='/atlas#capital-network';actions.append(link);
    }
-   put('tour-clock',chapter===3?'Recorded · '+date(h.windows[0].entry)+' → '+date(h.windows.at(-1).exit):
+   put('tour-clock',chapter===4?'Separate recording · '+date(data.routes.at)+' · 50% exit':chapter===3?'Recorded · '+date(h.windows[0].entry)+' → '+date(h.windows.at(-1).exit):
      'Archived · '+date(data.archive.observed_ms)+' · * Different USDC issuers');
    $('tour-prev').disabled=chapter===0;
-   put('tour-next',chapter===3?'Finish':'Next →');
+   put('tour-next',chapter===4?'Finish':'Next →');
  }
  function refresh(){
    const next=starts.filter(x=>x<=time).length-1;
@@ -181,7 +204,7 @@
      for(const [i,name] of chapters.entries()){
        const b=el('button');b.append(el('span','0'+(i+1)),el('b',name));b.addEventListener('click',()=>seek(starts[i]));$('chapters').append(b);
      }
-     $('tour-method').append(el('p',data.method),el('p','The 90-step funding grid assumes both tokens are available. Each market is tested separately. The map covers native pools only. The history sample is short.'),
+     $('tour-method').append(el('p',data.method),el('p','The 90-step funding grid assumes both tokens are available. Each market is tested separately. The map covers native pools only. The history sample is short. Chapter five uses a separate recorded 50% scenario. Route report '+data.routes.source_id+'.'),
        el('p','Evidence ID · '+data.report_id));
      $('tour-proof').addEventListener('toggle',()=>{if($('tour-proof').open){stop();refresh();}});
      $('tour-play').addEventListener('click',play);

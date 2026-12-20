@@ -549,7 +549,7 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
             &sql(db.query_row("SELECT * FROM cycles WHERE slot=?", [s], row))?,
             at,
         )?;
-        let f = frame(db, &m, at, arg == "aqua", task == "allocation" && s == slot)?;
+        let f = frame(db, &m, at, arg == "aqua", task == "allocation")?;
         cache.insert(s, f.clone());
         Ok(f)
     };

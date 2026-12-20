@@ -28,14 +28,17 @@ async function simulate(d,hash=''){
  assert.equal(res.status,200);assert.match(res.headers.get('content-security-policy'),/connect-src 'self'/);
  assert.deepEqual(Buffer.from(await res.arrayBuffer()),fs.readFileSync('web/'+file));}
  const {nodes:n,advance,doc,blobs}=await simulate(data);
- assert.equal(n['tour-app'].hidden,false);assert.equal(n.chapters.children.length,4);
+ assert.equal(n['tour-app'].hidden,false);assert.equal(n.chapters.children.length,5);
  n['tour-play'].click();advance(15999);assert.match(n['tour-title'].textContent,/100,000/);
  advance(1);assert.match(n['tour-title'].textContent,/50%/);
  for(let i=0;i<6;i++){n['tour-choices'].children[i].click();assert.equal(n['tour-insight'].children[0].textContent,data.cases[i].before+' / 9')}
  advance(22000);n['tour-choices'].children[0].click();assert.equal(n['tour-insight'].children[0].textContent,'2 / 9');
  n['tour-choices'].children[1].click();assert.equal(n['tour-insight'].children[0].textContent,'5 / 9');
  advance(26000);assert.equal(n['tour-insight'].children[0].textContent,'54.63%');
- advance(25999);assert.match(n['tour-play'].textContent,/Pause/);
+ advance(11000);assert.match(n['tour-title'].textContent,/another path/);
+ assert.equal(n['tour-insight'].children[0].textContent,'5 → 8 / 9');
+ n['tour-choices'].children[2].click();assert.match(n['tour-detail'].children[1].textContent,/outside/);
+ advance(14999);assert.match(n['tour-play'].textContent,/Pause/);
  advance(1);assert.match(n['tour-play'].textContent,/Replay/);
  n['tour-play'].click();advance(5000);doc.hidden=true;doc.events.visibilitychange();advance(100000);
  assert.match(n['tour-time'].textContent,/0:05/);
@@ -43,7 +46,7 @@ async function simulate(d,hash=''){
  n['tour-prev'].click();n['tour-next'].click();n['tour-download'].click();
  assert.deepEqual(JSON.parse(await blobs[0].text()),data);
  const auto=await simulate(data,'#play');auto.advance(90000);assert.match(auto.nodes['tour-play'].textContent,/Replay/);
- for(const change of [x=>x.execution_authorized=true,x=>x.network='TESTNET',x=>x.cases[3].covered=9,x=>x.history[3].summary[0].pass_pct='100']){
+ for(const change of [x=>x.routes.plan.after=9,x=>x.execution_authorized=true,x=>x.network='TESTNET',x=>x.cases[3].covered=9,x=>x.history[3].summary[0].pass_pct='100']){
  const bad=structuredClone(data);change(bad);assert.equal((await simulate(bad)).nodes['tour-app'].hidden,true)}
  console.log('PASS · timeline, 6 shocks, allocation toggle, replay, visibility, export, invalid evidence, HTTP assets');
 })().catch(e=>{console.error(e);process.exitCode=1});

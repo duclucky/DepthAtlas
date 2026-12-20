@@ -100,3 +100,50 @@ function makePDF(body){
 }
 $('proposal').onclick=()=>{if(scan&&plan&&!dirty)download(allocationBrief(scan,plan,true),'application/pdf','depthatlas-treasury.pdf');};
 $('pdf').onclick=()=>{if(scan&&plan&&!dirty)download(allocationBrief(scan,plan),'application/pdf','depthatlas-allocation.pdf');};
+
+function routeBrief(s){
+ const d=s.proposal,a=s.params,p=s.venue_review.paths.allocation;
+ const ink='0.06 0.14 0.24',blue='0.08 0.28 0.76',gray='0.28 0.34 0.42';
+ let body='';
+ function line(x,y,t,n=10,c=ink,b=false){
+  const text=String(t).replace(/[^ -~]/g,' ').replace(/[\\()]/g,'\\$&');
+  body+=c+' rg BT /F'+(b?2:1)+' '+n+' Tf '+x+' '+y+' Td ('+text+') Tj ET\n';
+ }
+ function bar(x,y,w,h,c){body+=c+' rg '+x+' '+y+' '+w+' '+h+' re f\n'}
+ bar(0,722,595,120,ink);
+ line(34,806,'DepthAtlas    /    STELLAR MAINNET    /    '+s.coverage.mode+'    /    '+time(s.frame.observed_ms),10,'0.72 0.85 1',true);
+ line(34,766,'Treasury route proposal',25,'1 1 1',true);
+ line(34,740,d.status+'     /     '+titles[p.objective]+'     /     Recheck by '+time(d.recheck_at_ms),11,'1 1 1');
+ line(34,695,'Budget '+money(a.budget_usdc)+' USDC    /    Trade '+money(a.trade_usdc)+'    /    Limit '+a.target_bps+' bps    /    Native exit '+a.exit_pct+'%',10);
+ line(34,677,'Scope   '+a.asset_id,9,gray);
+ bar(34,599,527,61,'0.92 0.95 1');
+ [['BEFORE',p.before+' / '+d.pairs.length],['AFTER',p.after+' / '+d.pairs.length],['PLANNED USDC',money(p.spent_usdc)],['RESERVE USDC',money(p.unused_usdc)]].forEach(([k,v],i)=>{
+  line(44+i*130,639,k,9,gray,true);line(44+i*130,614,v,14,blue,true);
+ });
+ const row=(y,l,h=false)=>l.forEach((v,i)=>line([34,139,245,382,483][i],y,v,h?8:9,h?blue:ink,h||!i));
+ row(570,['MARKET','USDC','DECISION','EXTERNAL NEED','STRESS'],true);
+ d.pairs.forEach((r,i)=>{
+  const y=547-i*22;bar(34,y+15,525,.5,'0.82 0.86 0.91');
+  row(y,[label(s.rows.find(x=>x.pair_id===r.pair_id)),money(r.amount_usdc),actionsByMarket[r.action],!r.passes?'Unresolved':r.external_dependency?'Yes':'No',r.stressed?'Pass':'Miss']);
+ });
+ line(34,337,'IMPACT AND DEPENDENCIES',11,blue,true);
+ const pp=d.volume_gain_pp==null?'Unavailable':Number(d.volume_gain_pp).toFixed(4)+' percentage points';
+ const lines=[
+  'Increase in observed volume coverage vs no funding    '+pp,
+  d.volume_gain_pp==null?'Missing pair activity. Recheck before funding.':Number(d.volume_gain_pp)<1?'Small volume gain. Compare the Market impact objective before funding.':'Review demand against the proposed capital and test the next recorded slot.',
+  'Pair volume over six hours can include other trading venues. No executed volume is assumed.',
+  d.external_dependencies.length+' passing pairs need other sources or paths. '+d.stress_fallback+' pass direct native stress.',
+  'Stress removes external depth and applies recent depth loss and +/-20% price movement.',
+  'Recheck on quote loss, issuer changes, a peg alert or an unavailable venue.',
+  'Each direction uses an independent quote. USDC* denotes the second issuer.',
+  'Both assets must be available. This simulation cannot sign or submit transactions.'
+ ];
+ lines.forEach((v,i)=>line(34,313-16*i,v,9,gray));
+ line(34,165,'EVIDENCE CHECKS',10,blue,true);
+ const issues=p.screening.reasons.map(k=>guardText[k]);
+ if(!issues.length)issues.push('No blocking discrepancy in the sampled checks. Coverage can change.');
+ for(let i=0;i<issues.length;i++)line(34+Math.floor(i/4)*264,147-(i%4)*12,issues[i],8,gray);
+ bar(34,98,526,1,blue);line(34,78,'SCAN SHA-256   /   '+s.report_id,9,gray);
+ line(34,45,'DepthAtlas    /    Public data, read only',10,ink,true);line(525,45,'1 / 1');
+ return makePDF(body);
+}

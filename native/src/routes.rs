@@ -368,7 +368,15 @@ fn distribute(mut needs: Vec<(usize, D, usize)>) -> [usize; 9] {
     }
     units
 }
-fn allocate(frame: &V, graph: &mut [Edge], rows: &[V], args: Args, exit: i64) -> V {
+fn allocate(
+    frame: &V,
+    graph: &mut [Edge],
+    rows: &[V],
+    args: Args,
+    exit: i64,
+    z: &allocation::Decision,
+    gates: &gates::Gates,
+) -> V {
     let grid = fire::Grid::new(frame, args);
     let mut needs = vec![];
     let mut minimum = [None; 9];
@@ -382,7 +390,7 @@ fn allocate(frame: &V, graph: &mut [Edge], rows: &[V], args: Args, exit: i64) ->
             needs.push((n, m.spend(grid.table[i][n]), i));
         }
     }
-    let u = distribute(needs);
+    let u = z.route_units(minimum, gates.hold, distribute(needs));
     let mut spent = d(0);
     for i in 0..9 {
         let m = grid.markets[i];
@@ -413,26 +421,30 @@ fn allocate(frame: &V, graph: &mut [Edge], rows: &[V], args: Args, exit: i64) ->
         }
         let passes = buy["passes"] == true && sell["passes"] == true;
         let prior = r["routes"]["buy"]["passes"] == true && r["routes"]["sell"]["passes"] == true;
-        result.push(json!({"pair_id":KEYS[i],"units":u[i],"minimum_units_before_other_deposits":minimum[i],
+        let (fallback, stress) = z.fallback(i, u[i]);
+        result.push(json!({"pair_id":KEYS[i],"units":u[i],"native_fallback":fallback,"stress_fallback":stress,"minimum_units_before_other_deposits":minimum[i],
      "original_usdc":r["planned_usdc"],"allocated_usdc":m.spend(add).fixed(),"base":add.x.fixed(),"quote":add.quote.fixed(),
      "prior":prior,"passes":passes,"buy":buy,"sell":sell}));
     }
-    json!({"method":"ROUTE_COVERAGE_90","spent_usdc":spent.fixed(),"unused_usdc":(args.budget-spent).fixed(),
+    let mut screening = gates.report.clone();
+    if let Some(mark) = screening["usdc_mark"].as_str().map(dec) {
+        screening["budget_usd"] = (args.budget * mark).fixed().into();
+        screening["spent_usd"] = (spent * mark).fixed().into();
+    }
+    json!({"method":"ROUTE_COVERAGE_90","objective":z.mode(),"screening":screening,"spent_usdc":spent.fixed(),"unused_usdc":(args.budget-spent).fixed(),
   "original_usdc":planned.fixed(),"before":result.iter().filter(|r|r["prior"]==true).count(),
   "after":result.iter().filter(|r|r["passes"]==true).count(),"bridge_uses":via,"rows":result,"execution_authorized":false})
 }
-pub(crate) fn analyze(
-    frame: &V,
-    book: &V,
-    extra: &V,
+fn graph_for<'a>(
+    frame: &'a V,
+    book: &'a V,
+    extra: &'a V,
     slot: i64,
-    rows: &mut [V],
-    args: Args,
     exit: i64,
-) -> V {
+    gates: &gates::Gates,
+) -> Vec<Edge<'a>> {
     let pairs = scan::edges();
-    let mut graph = KEYS
-        .iter()
+    KEYS.iter()
         .enumerate()
         .map(|(i, &k)| {
             let v = &frame["markets"][k];
@@ -470,10 +482,13 @@ pub(crate) fn analyze(
                 if x.min(y) <= d(0) || p["stable"] != false {
                     continue;
                 }
-                if p["venue"] == "soroswap" && p["wasm_hash"] == SORO_PAIR {
+                if !gates.no_factory && p["venue"] == "soroswap" && p["wasm_hash"] == SORO_PAIR {
                     sources.push(Source::Soro(x, y))
                 }
-                if p["venue"] == "aquarius" && verified_aqua(p, extra, slot, src) {
+                if p["venue"] == "aquarius"
+                    && !gates.withdrawn.contains(key(&p["id"]))
+                    && verified_aqua(p, extra, slot, src)
+                {
                     sources.push(Source::Aqua(
                         Pool {
                             x,
@@ -491,7 +506,21 @@ pub(crate) fn analyze(
                 sources,
             }
         })
-        .collect::<Vec<_>>();
+        .collect::<Vec<_>>()
+}
+pub(crate) fn analyze(
+    frame: &V,
+    book: &V,
+    extra: &V,
+    slot: i64,
+    rows: &mut [V],
+    args: Args,
+    exit: i64,
+    z: &allocation::Decision,
+    gates: &gates::Gates,
+) -> V {
+    let pairs = scan::edges();
+    let mut graph = graph_for(frame, book, extra, slot, exit, gates);
     let mut review = d(0);
     let mut counts = [0; 2];
     for r in rows.iter_mut() {
@@ -555,7 +584,7 @@ pub(crate) fn analyze(
         .into();
         r["routes"] = routes;
     }
-    let allocation = allocate(frame, &mut graph, rows, args, exit);
+    let allocation = allocate(frame, &mut graph, rows, args, exit, z, gates);
     json!({"allocation":allocation,"buy_pass":counts[0],"sell_pass":counts[1],"review_usdc":review.fixed(),"scenario":"ALL_NATIVE_WITHDRAWAL","hop_limit":3,"split_step_pct":10})
 }
 
@@ -680,4 +709,36 @@ mod tests {
         assert!(axis_walk(&json!([["2", "3"]]), d(8), true).is_err());
         assert_eq!(axis_walk(&json!([["2", "3"]]), d(2), false).unwrap(), d(4));
     }
+}
+
+// All baselines face the same later graph. Only the deposit is carried forward.
+pub(crate) fn reprice(
+    entry: &fire::Grid,
+    later: &V,
+    book: &V,
+    extra: &V,
+    slot: i64,
+    exit: i64,
+    scope: &[usize],
+    units: [usize; 9],
+) -> V {
+    let gates = gates::Gates::read(later, extra, slot, &V::Null);
+    let mut g = graph_for(later, book, extra, slot, exit, &gates);
+    let m = fire::markets(later);
+    let mut spend = d(0);
+    for i in fire::ALL {
+        let deposit = entry.table[i][units[i]];
+        spend = spend + entry.markets[i].spend(deposit);
+        let carried = m[i].carry(entry.markets[i], deposit);
+        g[i].sources[0] = Source::Native(m[i].pool.change(carried, d(100 - exit) / d(100), d(1)));
+    }
+    let args = entry.args;
+    let rows=scope.iter().map(|&i|{
+  let e=&g[i];
+  let q=(args.trade/m[i].quote).down();let a=(q/m[i].price).down();
+  let buy=route(&g,&e.quote,&e.base,q,q/m[i].price,args.target);
+  let sell=route(&g,&e.base,&e.quote,a,a*m[i].price,args.target);
+  json!({"pair_id":KEYS[i],"units":units[i],"buy":buy,"sell":sell,"passes":buy["passes"]==true && sell["passes"]==true})
+ }).collect::<Vec<_>>();
+    json!({"covered":rows.iter().filter(|v|v["passes"]==true).count(),"spent_usdc":spend.fixed(),"rows":rows})
 }

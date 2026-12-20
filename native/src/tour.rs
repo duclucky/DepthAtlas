@@ -14,6 +14,17 @@ fn build() -> V {
         target: d(100),
         robust: false,
     };
+    let mut snapshot: V = serde_json::from_str(include_str!(
+        "../../submission/Full-Orbit/evidence/route-snapshot.json"
+    ))
+    .unwrap();
+    let id = snapshot
+        .as_object_mut()
+        .unwrap()
+        .remove("report_id")
+        .unwrap();
+    assert_eq!(id, hash(&snapshot));
+    let routes = json!({"source_id":id,"at":snapshot["frame"]["observed_ms"],"ledger":snapshot["venue_review"]["bell"]["ledger"],"exit_pct":snapshot["params"]["exit_pct"],"plan":snapshot["venue_review"]["paths"]["allocation"]});
     let drill = fire::run(t);
     let outcomes=EXITS.into_iter().map(|pct|{
  let windows=benchmark::windows(&RECORDING,t,pct);
@@ -32,7 +43,7 @@ fn build() -> V {
     seal(
         json!({"product":"DepthAtlas","kind":"JUDGE_REPLAY","version":1,"network":"MAINNET","policy_id":POLICY,"execution_authorized":false,
  "draft_authorized":false,"network_called":false,"claim_status":"ASSUMED","engine":"Rust","trade_usdc":"100","target_bps":"100",
- "budget_usdc":"100000","graph":*scan::GRAPH,"cases":drill["cases"],"history":outcomes,
+ "budget_usdc":"100000","routes":routes,"graph":*scan::GRAPH,"cases":drill["cases"],"history":outcomes,
  "archive":DATA["frames"][3]["proof"],"anchors":arr(&RECORDING["frames"]).iter().map(|f|&f["proof"]).collect::<Vec<_>>(),
  "method":"Independent native pool shocks at archived reserves. A separate rolling replay allocates from earlier data and checks the next hour. Market counts measure the cost target, never yield."}),
     )

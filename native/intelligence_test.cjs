@@ -43,6 +43,25 @@ const read=async path=>(await fetch(base+path)).text();
  assert.equal(run('scan.venue_review.risk.assets.length'),9);
  const v=run('scan.venue_review'),fund=v.paths.allocation;
  assert.equal(fund.rows.length,9);
+ const proposal=run('scan.proposal');
+ assert.equal(proposal.pairs.length,9);
+ assert.equal(proposal.execution_authorized,false);
+ assert.equal(proposal.stress_fallback,fund.rows.filter(r=>r.stress_fallback).length);
+ assert.equal(proposal.recheck_at_ms,proposal.valid_slot+300000);
+ assert.equal(proposal.status,fund.screening.state);
+ const proposalPDF=run('routeBrief(scan)');
+ assert(proposalPDF.startsWith('%PDF-1.4')&&proposalPDF.includes('Treasury route proposal')&&proposalPDF.includes(run('scan.report_id')));
+ if(proposal.status==='HOLD')assert.equal(+fund.spent_usdc,0);
+ if(process.argv.includes('--public')&&run('!archived')){
+  for(const horizon of [1,6,24]){
+   const result=await run("request('/api/performance',{...config,observed_ms:scan.frame.observed_ms,hours:72,route_horizon:"+horizon+"})");
+   const r=result.route_replay;
+   assert.equal(r.eligible+r.missing_end_slots.length,12);
+   assert.equal(r.source,'RECORDED_ONLY');assert.equal(r.horizon,horizon);
+   for(const w of r.windows){assert.equal(w.end_slot-w.start_slot,horizon*3600000);assert.equal(w.entry.spent_usdc,w.results.route.spent_usdc)}
+   console.log('Route replay',horizon,r.eligible,'of 12');
+  }
+ }
  assert.equal(fund.execution_authorized,false);
  assert.equal(fund.after,fund.rows.filter(r=>r.buy?.passes&&r.sell?.passes).length);
  assert(fund.rows.reduce((s,r)=>s+r.units,0)<=90);

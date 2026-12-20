@@ -1,0 +1,191 @@
+//! Matched entry and exit observations. No backfilled sidecars or nearest-slot lookup.
+use super::*;
+use crate::recorder::STEP;
+
+fn slot(f: &V) -> Option<i64> {
+    if f["proof"]["retrospective"] == true {
+        return None;
+    }
+    Some(f["proof"]["started_ms"].as_i64()? / STEP * STEP)
+}
+fn evidence_id(f: &V, book: &V, ctx: &V) -> String {
+    let ids = KEYS
+        .into_iter()
+        .chain(["soroban"])
+        .map(|k| &f["proof"]["sources"][k]["capture_id"])
+        .collect::<Vec<_>>();
+    hash(&json!([ids, book, ctx]))
+}
+fn same_path(a: &V, b: &V) -> bool {
+    let (Some(x), Some(y)) = (a["legs"].as_array(), b["legs"].as_array()) else {
+        return false;
+    };
+    !x.is_empty()
+        && x.len() == y.len()
+        && x.iter().zip(y).all(|(l, r)| {
+            ["from", "to", "venue"]
+                .iter()
+                .all(|&k| l[k].is_string() && l[k] == r[k])
+        })
+}
+fn valid(f: &V, b: &V, c: &V, s: i64) -> bool {
+    slot(f) == Some(s)
+        && c["slot"] == s
+        && c["network"] == recorder::NETWORK
+        && ALL.iter().all(|&i| {
+            venues::compare_book(
+                b,
+                i,
+                &f["proof"]["sources"][KEYS[i]],
+                s,
+                Market::read(&f["markets"][KEYS[i]]),
+                d(1),
+                d(1),
+            )
+            .is_ok()
+        })
+}
+fn evaluate(
+    data: &V,
+    t: usize,
+    h: usize,
+    p: &Policy,
+    read: &impl Fn(i64) -> Option<(V, V)>,
+) -> Option<V> {
+    let f = &data["frames"][t];
+    let end = &data["frames"][t + h];
+    let a = slot(f)?;
+    let b = slot(end)?;
+    if b - a != h as i64 * 3600000 || a + STEP > b {
+        return None;
+    }
+    let (book, ctx) = read(a)?;
+    let (future, extra) = read(b)?;
+    if !valid(f, &book, &ctx, a) || !valid(end, &future, &extra, b) {
+        return None;
+    }
+    let z = Decision::new(data, t, p);
+    let plans = z.plans();
+    let mut rows=arr(&z.preview(f)["rows"]).iter().map(|r|json!({"pair_id":r["pair_id"],"planned_usdc":r["spent_usdc"],"native_buy_bps":"0","native_sell_bps":"0"})).collect::<Vec<_>>();
+    let prices = risk::review(f, &ctx, &book, a, true, a + STEP - 1);
+    let gates = gates::Gates::read(f, &ctx, a, &prices);
+    let paths = routes::analyze(f, &book, &ctx, a, &mut rows, p.args, p.exit, &z, &gates);
+    let selected = &paths["allocation"];
+    let mut u = [0; 9];
+    for r in selected["rows"].as_array()? {
+        let i = KEYS.iter().position(|&k| r["pair_id"] == k)?;
+        u[i] = r["units"].as_u64()? as usize
+    }
+    let mut out = json!({});
+    for (id, units) in [
+        ("route", u),
+        ("native", plans[0]?),
+        ("equal", plans[1]?),
+        ("buffered", plans[5]?),
+        ("unfunded", [0; 9]),
+    ] {
+        out[id] = routes::reprice(&z.g, end, &future, &extra, b, p.exit, &p.scope, units);
+    }
+    let mut held = 0;
+    let mut same = 0;
+    for (r, s) in arr(&selected["rows"])
+        .iter()
+        .zip(arr(&out["route"]["rows"]))
+    {
+        if r["passes"] == true && s["passes"] == true {
+            held += 1;
+            if same_path(&r["buy"], &s["buy"]) && same_path(&r["sell"], &s["sell"]) {
+                same += 1
+            }
+        }
+    }
+    Some(
+        json!({"start_slot":a,"end_slot":b,"entry_id":evidence_id(f,&book,&ctx),"exit_id":evidence_id(end,&future,&extra),"entry":selected,"results":out,"retained":held,"same_best":same}),
+    )
+}
+pub(super) fn run(data: &V, p: &Policy, h: usize, read: impl Fn(i64) -> Option<(V, V)>) -> V {
+    let frames = arr(&data["frames"]);
+    let last = frames.len() - 1;
+    let mut windows = vec![];
+    let mut gaps = vec![];
+    for end in (last - 11)..=last {
+        if let Some(w) = evaluate(data, end - h, h, p, &read) {
+            windows.push(w)
+        } else {
+            gaps.push(slot(&frames[last]).unwrap() - (last - end) as i64 * 3600000);
+        }
+    }
+    let sum = |k: &str| windows.iter().filter_map(|w| w[k].as_u64()).sum::<u64>();
+    let mut methods = json!({});
+    for id in ["route", "native", "equal", "buffered", "unfunded"] {
+        let total = windows
+            .iter()
+            .map(|w| val(&w["results"][id]["spent_usdc"]))
+            .sum::<D>();
+        let passed = windows
+            .iter()
+            .filter_map(|w| w["results"][id]["covered"].as_u64())
+            .sum::<u64>();
+        methods[id] = json!({"passed":passed,"mean_usdc":(!windows.is_empty()).then(||(total/d(windows.len() as i64)).fixed())});
+    }
+    json!({"horizon":h,"eligible":windows.len(),"missing_end_slots":gaps,"checks":windows.len()*p.scope.len(),"methods":methods,
+ "initial_passes":windows.iter().filter_map(|w|w["entry"]["after"].as_u64()).sum::<u64>(),"retained":sum("retained"),"same_best":sum("same_best"),"windows":windows,"source":"RECORDED_ONLY","execution_authorized":false})
+}
+#[test]
+fn route_identity_includes_split_and_asset() {
+    let a = json!({"legs":[{"venue":"SDEX","from":"A","to":"B","out":"3"}]});
+    let mut b = a.clone();
+    b["legs"][0]["out"] = "2".into();
+    assert!(same_path(&a, &b));
+    b["legs"][0]["venue"] = "Native".into();
+    assert!(!same_path(&a, &b));
+    assert!(!same_path(&V::Null, &V::Null));
+}
+
+#[test]
+fn matched_quotes_reject_gaps_and_do_not_replan_at_exit() {
+    let p = json!({"dataset":"history","budget_usdc":"100000","trade_usdc":"100","target_bps":"100","include_aquarius":false,"objective":"capital","exit_pct":50,"asset_id":"all","priority_pair":"","allocator":"v2","hours":72,"observed_ms":1});
+    let policy = Policy::parse(&p, true).unwrap();
+    let mut data = RECORDING.clone();
+    let start = slot(&data["frames"][11]).unwrap();
+    let asset = |a: &V| {
+        if a["issuer"].is_null() {
+            json!({"asset_type":"native"})
+        } else {
+            json!({"asset_type":if key(&a["code"]).len()<=4{"credit_alphanum4"}else{"credit_alphanum12"},"asset_code":a["code"],"asset_issuer":a["issuer"]})
+        }
+    };
+    for t in [11, 12] {
+        let f = &mut data["frames"][t];
+        for k in KEYS {
+            f["proof"]["sources"][k]["freshness"]["observed_ledgers"] = json!([100]);
+        }
+    }
+    let books = |s: i64| {
+        let mut book =
+            json!({"network":recorder::NETWORK,"slot":s,"first":100,"end":100,"rows":{}});
+        for i in ALL {
+            let pair = &DATA["pairs"][i];
+            let row = json!({"url":recorder::book_url(i),"observed_ms":s+15000,"ledger":100,"body":{"base":asset(&pair["base"]),"counter":asset(&pair["quote"]),"bids":[],"asks":[]}});
+            book["rows"][KEYS[i]] = json!({"source":row,"sha256":hash(&row)});
+        }
+        Some((book, json!({"slot":s,"network":recorder::NETWORK})))
+    };
+    let original = evaluate(&data, 11, 1, &policy, &books).unwrap();
+    assert_eq!(
+        original["results"]["route"]["spent_usdc"],
+        original["entry"]["spent_usdc"]
+    );
+    assert_eq!(original["results"]["unfunded"]["spent_usdc"], "0.0000000");
+    assert!(evaluate(&data, 11, 1, &policy, &|_| books(start)).is_none());
+    assert!(evaluate(&data, 11, 1, &policy, &|_| None).is_none());
+    let old = data["frames"][12]["markets"].clone();
+    data["frames"][12]["markets"] = data["frames"][11]["markets"].clone();
+    assert_eq!(
+        original["entry"],
+        evaluate(&data, 11, 1, &policy, &books).unwrap()["entry"]
+    );
+    data["frames"][12]["markets"] = old;
+    data["frames"][12]["proof"]["retrospective"] = true.into();
+    assert!(evaluate(&data, 11, 1, &policy, &books).is_none());
+}

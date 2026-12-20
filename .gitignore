@@ -105,3 +105,5 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+!/submission/Full-Orbit/Validation.md
+!/submission/Full-Orbit/evidence/route-snapshot.json

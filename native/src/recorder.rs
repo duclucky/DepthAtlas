@@ -130,6 +130,22 @@ fn fetch_with_deadline(
             .header("Accept", "application/json")
             .timeout(timeout)
             .send();
+        if deadline.is_some() {
+            match &response {
+                Ok(res) if res.status().is_server_error() => eprintln!(
+                    "candle attempt {} HTTP {}",
+                    attempt + 1,
+                    res.status().as_u16()
+                ),
+                Err(e) => eprintln!(
+                    "candle attempt {} transport timeout={} connect={}",
+                    attempt + 1,
+                    e.is_timeout(),
+                    e.is_connect()
+                ),
+                _ => (),
+            }
+        }
         match response {
             Ok(resp) if resp.status().as_u16() == 200 => {
                 let seq = resp

@@ -38,7 +38,9 @@ fn context_path(slot: i64) -> String {
     format!("/books/context-{}.json", slot / STEP % 3)
 }
 fn context(slot: i64) -> Option<V> {
-    let path = context_path(slot);
+    parse_context(context_path(slot), slot)
+}
+fn parse_context(path: String, slot: i64) -> Option<V> {
     if fs::metadata(&path).ok()?.len() > 2_000_000 {
         return None;
     }
@@ -82,6 +84,67 @@ fn probes() {
             && !v.3.as_object().unwrap().is_empty()
     )
 }
+const ARCHIVE: &str = "/books/history-v1";
+// Atomic rotations publish a new inode. Preserve the old content without copying it.
+fn preserve(dir: &std::path::Path, slot: i64, kind: &str, src: &str) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let dst = dir.join(format!("{slot}-{kind}.json"));
+    if let Err(e) = fs::hard_link(src, &dst)
+        && (e.kind() != std::io::ErrorKind::AlreadyExists || fs::read(&dst)? != fs::read(src)?)
+    {
+        return Err(e);
+    }
+    if kind == "book" && slot % 3600000 == 0 {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let Some((stamp, typ)) = name.to_str().and_then(|s| s.split_once('-')) else {
+                continue;
+            };
+            if matches!(typ, "book.json" | "context.json")
+                && stamp.len() == 13
+                && stamp
+                    .parse::<i64>()
+                    .is_ok_and(|s| s > 0 && s % STEP == 0 && s < slot - 30 * 86400000)
+            {
+                fs::remove_file(entry.path())?;
+            }
+        }
+    }
+    Ok(())
+}
+fn archive(slot: i64, kind: &str, src: &str) {
+    if let Err(error) = preserve(ARCHIVE.as_ref(), slot, kind, src) {
+        eprintln!("archive {slot} {kind} {error}")
+    }
+}
+pub(crate) fn historical(slot: i64) -> Option<(V, V)> {
+    let p = format!("{ARCHIVE}/{slot}-book.json");
+    if fs::metadata(&p).ok()?.len() > 6_000_000 {
+        return None;
+    }
+    let book = wire::exact(&fs::read(p).ok()?).ok()?;
+    let ctx = parse_context(format!("{ARCHIVE}/{slot}-context.json"), slot)?;
+    (book["slot"] == slot && book["network"] == NETWORK).then_some((book, ctx))
+}
+#[test]
+fn archive_keeps_rotated_bytes_and_refuses_overwrites() {
+    let dir = std::env::temp_dir().join(format!(
+        "depth-books-{}-{}",
+        std::process::id(),
+        feed::now()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let path = dir.join("live");
+    let name = path.to_str().unwrap();
+    fs::write(&path, b"one").unwrap();
+    preserve(&dir, 0, "book", name).unwrap();
+    fs::remove_file(&path).unwrap();
+    fs::write(&path, b"two").unwrap();
+    assert!(preserve(&dir, 0, "book", name).is_err());
+    assert_eq!(fs::read(dir.join("0-book.json")).unwrap(), b"one");
+    fs::remove_dir_all(dir).unwrap();
+}
 fn supplement(slot: i64) -> Res<()> {
     let c = client()?;
     let root = fetch(&c, H, &V::Null)?.0;
@@ -120,8 +183,10 @@ fn supplement(slot: i64) -> Res<()> {
         value["curve"].as_array().map_or(0, |a| a.len())
     );
     fs::write(&temp, seal(value).to_string())
-        .and_then(|_| fs::rename(temp, name))
-        .map_err(|_| "CONTEXT")
+        .and_then(|_| fs::rename(temp, &name))
+        .map_err(|_| "CONTEXT")?;
+    archive(slot, "context", &name);
+    Ok(())
 }
 pub fn collect() {
     let mut last = 0;
@@ -135,9 +200,10 @@ pub fn collect() {
                     let p = path(slot);
                     let tmp = format!("{p}.next");
                     if fs::write(&tmp, data.to_string())
-                        .and_then(|_| fs::rename(tmp, p))
+                        .and_then(|_| fs::rename(tmp, &p))
                         .is_ok()
                     {
+                        archive(slot, "book", &p);
                         println!(
                             "books {slot} captured {}",
                             data["rows"].as_object().unwrap().len()
@@ -330,7 +396,14 @@ fn indicative(x: &V, m: Market, q: D, a: D) -> V {
     info["eligible"] = false.into();
     info
 }
-pub fn compare(frame: &V, plan: &V, args: Args, exit: i64, hosted: bool) -> V {
+pub(crate) fn compare(
+    frame: &V,
+    plan: &V,
+    args: Args,
+    exit: i64,
+    hosted: bool,
+    decision: &allocation::Decision,
+) -> V {
     let proof = &frame["proof"];
     let slot = proof["started_ms"].as_i64().unwrap() / STEP * STEP;
     let data = if hosted {
@@ -339,6 +412,13 @@ pub fn compare(frame: &V, plan: &V, args: Args, exit: i64, hosted: bool) -> V {
         V::Null
     };
     let mut rows = vec![];
+    let extra = if hosted {
+        context(slot).unwrap_or_default()
+    } else {
+        V::Null
+    };
+    let prices = risk::review(frame, &extra, &data, slot, hosted, feed::now());
+    let gates = gates::Gates::read(frame, &extra, slot, &prices);
     let mut overlap = d(0);
     let mut complete = 0;
     for row in arr(&plan["rows"]) {
@@ -362,7 +442,14 @@ pub fn compare(frame: &V, plan: &V, args: Args, exit: i64, hosted: bool) -> V {
             .as_array()
             .into_iter()
             .flatten()
-            .map(|x| indicative(x, m, q, a))
+            .map(|x| {
+                let mut v = indicative(x, m, q, a);
+                if gates.no_factory && x["venue"] == "soroswap" {
+                    v["eligible"] = false.into();
+                    v["reason"] = "REGISTRY_MISMATCH".into();
+                }
+                v
+            })
             .collect::<Vec<_>>();
         let select = |x: &V, base: D| {
             if !x.is_null() && val(x) < base {
@@ -395,12 +482,9 @@ pub fn compare(frame: &V, plan: &V, args: Args, exit: i64, hosted: bool) -> V {
        "book":book,"buy_on":buy_on,"sell_on":sell_on,"best_buy_bps":best_buy.bps(),"best_sell_bps":best_sell.bps(),
        "met_without_deposit":pass,"review_deposit":redundant,"soroban":pools,"gaps":v["venues"]["gaps"]}));
     }
-    let extra = if hosted {
-        context(slot).unwrap_or_default()
-    } else {
-        V::Null
-    };
-    let paths = routes::analyze(frame, &data, &extra, slot, &mut rows, args, exit);
+    let paths = routes::analyze(
+        frame, &data, &extra, slot, &mut rows, args, exit, decision, &gates,
+    );
     let evidence = |x: &V| {
         if routes::timely(x, slot, &proof["sources"]["xlm-usdc"]) {
             x.clone()
@@ -408,7 +492,7 @@ pub fn compare(frame: &V, plan: &V, args: Args, exit: i64, hosted: bool) -> V {
             V::Null
         }
     };
-    json!({"activity":evidence(&extra["activity"]),"registry":evidence(&extra["proof"]["registry"]),"bell":evidence(&extra["proof"]["bell"]),"curve":soroban::curve_review(&extra,slot,&proof["sources"]["xlm-usdc"]),"risk":risk::review(frame,&extra,&data,slot,hosted),"paths":paths,"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
+    json!({"activity":evidence(&extra["activity"]),"registry":evidence(&extra["proof"]["registry"]),"bell":evidence(&extra["proof"]["bell"]),"curve":soroban::curve_review(&extra,slot,&proof["sources"]["xlm-usdc"]),"risk":prices,"paths":paths,"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
     "review_capital_usdc":overlap.fixed(),"historical_replay":false,"execution_authorized":false})
 }
 

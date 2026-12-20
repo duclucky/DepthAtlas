@@ -190,10 +190,10 @@ fn separate_marks() {
     assert!(x["price_usd"].is_null());
     assert!(consensus(&[dex], 902000)["dex_usdc"].is_null());
 }
-pub(crate) fn review(frame: &V, extra: &V, book: &V, slot: i64, hosted: bool) -> V {
+pub(crate) fn review(frame: &V, extra: &V, book: &V, slot: i64, hosted: bool, now: i64) -> V {
     let src = &frame["proof"]["sources"]["xlm-usdc"];
     let risk = &extra["risk"];
-    let now = feed::now();
+
     let mut assets = catalog()
         .into_iter()
         .map(|asset| {

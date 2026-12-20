@@ -138,7 +138,7 @@ function tableRow(parent,heads,values,button=false){
   cell.append(values?values[i]:h);
  });return el;
 }
-const titles={capital:'Capital efficiency',coverage:'Max coverage',robust:'Resilience',demand:'Demand'};
+const titles={capital:'Capital efficiency',coverage:'Max coverage',robust:'Resilience',demand:'Market impact'};
 const actions={CHECK_VENUE:'Verify alternative venue depth',HOLD:'Hold · already passes',FUND:'Consider the modeled deposit',REVIEW_LIMIT:'Revisit the budget or limit',CHECK_DEMAND:'Review demand evidence',DEFER:'Defer within this budget'};
 const flags={NO_PRIOR:'No prior hour',COST_UP:'Cost rose ≥10 bps',NEW_BREACH:'New breach',DEPTH_DROP:'Depth fell ≥5%',STABLE:'No trigger'};
 const vault='depthatlas.scenarios.v1';
@@ -407,21 +407,95 @@ function curvePanel(root,v){
   }
  }
 }
+const actionsByMarket={
+ HOLD:'Pause for review',CHECK_SHORTFALL:'Recheck shortfall',PROTECT_FALLBACK:'Protect fallback',RESTORE:'Restore coverage',
+ ALREADY_COVERED:'No deposit needed',SHARED_PATH:'Shared route',BEYOND_CAP:'Beyond direct cap',DEMAND_FILTER_OR_BUDGET:'Demand or budget',STRESS_OR_BUDGET:'Stress or budget',BUDGET_LIMIT:'Budget limit'
+};
+const guardText={CIRCLE_MISMATCH:'Circle asset mismatch',FACTORY_EXCLUDED:'Soroswap excluded',REGISTRY_INCOMPLETE:'Registry incomplete',WITHDRAWALS_EXCEED_DEPOSITS:'More withdrawals than deposits in sampled contracts',EVENTS_UNAVAILABLE:'Event window unavailable',ORACLE_DIVERGENCE:'Oracle disagreement',USDC_PEG_ALERT:'USDC peg gap above 1%',PRICE_CHECK_INCOMPLETE:'USD marks incomplete'};
+function proposalPanel(){
+ const root=$('route-summary'),p=scan.venue_review.paths.allocation,d=scan.proposal,s=p.screening;
+ root.replaceChildren();
+ root.hidden=archived;
+ if(archived)return;
+ const top=add(root,'div',null,'heading');
+ add(top,'div','ROUTE PROPOSAL   /   '+titles[p.objective].toUpperCase(),'kicker');
+ add(top,'span',d.status,'review-tag '+d.status.toLowerCase());
+ add(root,'h2',d.status==='HOLD'?'Hold new funding for review':p.after+' of '+d.pairs.length+' markets within target');
+ add(root,'p',p.before+' already pass across available venues. The model allocates '+money(p.spent_usdc)+' USDC and keeps '+money(p.unused_usdc)+' USDC in reserve.');
+ const grid=add(root,'div',null,'review-grid');
+ for(const [title,value] of [['Added volume coverage',d.volume_gain_pp==null?'Unknown':Number(d.volume_gain_pp).toFixed(3)+' pp'],['Need external depth',d.external_dependencies.length+' pairs'],['Pass native stress',d.stress_fallback+' / '+d.pairs.length]]){
+  const cell=add(grid,'div');add(cell,'span',title);add(cell,'strong',value);
+ }
+ if(d.volume_gain_pp==null)add(root,'p','Activity is incomplete. Review demand before allocating.','hint');
+ else if(Number(d.volume_gain_pp)<1)add(root,'p','Less than one percentage point of additional volume coverage. Compare Market impact before committing capital.','hint');
+ if(s.reasons.length)add(root,'p',s.reasons.map(k=>guardText[k]).join(' · '),'hint');
+ if(s.spent_usd!=null)add(root,'p','Modeled spend at the observed Circle USDC mark of $'+Number(s.usdc_mark).toFixed(5)+' is $'+money(s.spent_usd)+'.','hint');
+ const controls=add(root,'div',null,'actions');
+ const button=add(controls,'button','Route proposal PDF ↓','primary');
+ button.type='button';button.onclick=()=>{if(scan&&!dirty&&!archived)download(routeBrief(scan),'application/pdf','depthatlas-route-proposal.pdf')};
+ add(controls,'a','Review each market ↓').href='#capital-network';
+ const detail=add(root,'details');add(detail,'summary','When to reconsider this proposal');
+ add(detail,'p','Recheck at the next capture ('+time(d.recheck_at_ms)+'), on a material price change, or if a required venue loses depth. A hold sets new route funding to zero. The native plan stays visible as a separate comparison.','hint');
+ add(detail,'p','Volume uses reported pair activity over six hours. Percentage points compare route funding with no funding. Native stress removes external venues and combines the recorded depth decline with ±20% price shocks.','hint');
+ if(d.external_dependencies.length)add(detail,'p','Needs a second source or an indirect path · '+d.external_dependencies.map(k=>label(market(k))).join(', '),'hint');
+}
+function routeHistory(section){
+ add(section,'h3','Does the plan hold up?');
+ if(archived){add(section,'p','The archive has no matching venue history. Open recorded Mainnet to run this comparison.','hint');return}
+ const bar=add(section,'div',null,'actions periods'),box=add(section,'div');
+ add(box,'p','Compare the last 12 hourly checkpoints. Each plan is fixed at entry, then quoted again after the selected interval. Recorded endpoints only.','hint');
+ let revision=0;
+ for(const h of [1,6,24]){
+  const button=add(bar,'button','After '+h+'h');
+  button.type='button';
+  button.onclick=async()=>{
+   if(!scan||dirty||busy)return;
+   const id=++revision,source=scan,at=source.frame.observed_ms;
+   const current=()=>id===revision&&source===scan&&!dirty;
+   box.replaceChildren();add(box,'p','Checking recorded order books and pools…');
+   try{
+    const result=await request('/api/performance',{...config,observed_ms:at,hours:72,route_horizon:h});
+    if(!current())return;
+    const x=result.route_replay;
+    if(result.frame.observed_ms!==at||x.horizon!==h||x.source!=='RECORDED_ONLY'||x.execution_authorized!==false)throw Error('Observation changed. Refresh the plan.');
+    box.replaceChildren();
+    add(box,'h4',h+'h later · '+x.eligible+' / 12 matched windows');
+    if(!x.eligible)add(box,'p','Waiting for matching order books and pool snapshots at both endpoints. No historical score yet.');
+    else{
+     const cols=['Entry policy','Passed','Checks','Mean USDC','Coverage'];
+     tableRow(box,cols);
+     for(const [id,name] of [['route','Route plan'],['native','Native plan'],['equal','Equal split'],['buffered','Buffered'],['unfunded','Unfunded']]){
+      const row=x.methods[id];tableRow(box,cols,[name,row.passed,x.checks,money(row.mean_usdc),(100*row.passed/x.checks).toFixed(1)+'%']);
+     }
+     add(box,'p',x.retained+' of '+x.initial_passes+' initial passes still cleared the limit. '+x.same_best+' kept the same best paths and splits both ways.','hint');
+     add(box,'p','All five policies use the same later network. Missing endpoints are skipped. Overlapping periods share observations.','hint');
+    }
+    const save=add(box,'button','Download route replay ↓');save.type='button';
+    save.onclick=()=>{if(current())download(JSON.stringify(result,null,2),'application/json','depthatlas-routes-'+h+'h.json')};
+   }catch(e){if(current()){box.replaceChildren();add(box,'p',e.message)}}
+  };
+ }
+}
 function routeFunding(root,p){
  if(!p)return;
  const section=add(root,'section');section.id='capital-network';
  add(section,'div','MULTI-VENUE  /  CAPITAL','kicker');
  add(section,'h3',p.after+' of '+p.rows.length+' markets clear both directions');
  add(section,'p','Using '+money(p.spent_usdc)+' USDC leaves '+money(p.unused_usdc)+' USDC in reserve. '+p.before+' markets passed before funding. The selected native plan allocates '+money(p.original_usdc)+' USDC.');
- add(section,'p','Independent coverage scenario · same budget and withdrawal. We fund the cheapest shortfalls in 90 budget slices and retest all paths together. External depth stays fixed. Each trade runs separately. The native plan and historical scores retain their own objective.','hint');
+ add(section,'p',titles[p.objective]+' · '+({capital:'Fund the least expensive recoveries first.',coverage:'Add spare slices to improve tight direct margins where feasible.',demand:'Favor observed turnover and active intervals, respecting priority and the turnover floor.',robust:'Require a stressed native fallback for new deposits.'})[p.objective]+' Independent trades use the same available external depth.','hint');
  const cols=['Market','Native plan','Route plan','Buy · bps','Sell · bps'];
  tableRow(section,cols);
  const fmt=s=>s?s.cost_bps+(s.passes?' ✓':' ×'):'Unavailable';
  for(const r of p.rows)tableRow(section,cols,[label(market(r.pair_id)),money(r.original_usdc),money(r.allocated_usdc),fmt(r.buy),fmt(r.sell)]);
+ const reason=add(section,'details',null,'route-card');add(reason,'summary','Why fund or skip each market?');
+ const fields=['Market','Decision','6h activity · USDC','Direct fallback','Stressed'];
+ tableRow(reason,fields);
+ for(const r of scan.proposal.pairs)tableRow(reason,fields,[label(market(r.pair_id)),actionsByMarket[r.action],r.volume_usdc==null?'Unknown':money(r.volume_usdc),!r.passes?'Unresolved':r.external_dependency?'Needs route':'Pass',r.stressed?'Pass':'Miss']);
  const bridges=Object.entries(p.bridge_uses).map(([id,n])=>shortAsset(id)+' × '+n);
  if(bridges.length)add(section,'p','Intermediate assets across buy and sell paths · '+bridges.join(' · '),'hint');
  const details=add(section,'details',null,'route-card');add(details,'summary','Inspect post-funding paths');
  for(const r of p.rows)for(const k of ['buy','sell'])add(details,'p',label(market(r.pair_id))+' · '+k+' · '+(r[k]?.legs.map(l=>shortAsset(l.from)+' → '+shortAsset(l.to)+' via '+l.venue).join(' / ')||'No path'));
+ routeHistory(section);
 }
 function intelligence(){
  const root=$('paths'),v=scan.venue_review,p=v.paths,risk=v.risk;
@@ -554,7 +628,7 @@ function render(){
   add(line,'strong',v+'/'+count);
  }
  $('asof').textContent=(archived?'Archive':'Recorded')+' · '+time(scan.frame.observed_ms);
- map();insights();rows();venueReview();treasury();intelligence();resetLaunch();
+ map();insights();rows();venueReview();treasury();intelligence();proposalPanel();resetLaunch();
 }
 function clearResults(){
  scan=plan=report=focus=null;resetLaunch();

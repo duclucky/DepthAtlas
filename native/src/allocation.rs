@@ -7,6 +7,10 @@ use crate::{
     *,
 };
 use serde_json::{Value as V, json};
+#[path = "route_replay.rs"]
+mod route_replay;
+#[path = "treasury.rs"]
+mod treasury_report;
 type Units = [usize; 9];
 const METHODS: [&str; 7] = [
     "depthatlas",
@@ -38,6 +42,15 @@ impl<'a> Policy<'a> {
             .ok_or("SCOPE")?
             .remove("include_recovery")
             && (!replay || value != true || p["dataset"] != "history")
+        {
+            return Err("SCOPE");
+        }
+        if let Some(h) = basic.as_object_mut().unwrap().remove("route_horizon")
+            && (!replay
+                || p["dataset"] != "history"
+                || p["hours"] != 72
+                || p.get("include_recovery").is_some()
+                || !matches!(h.as_i64(), Some(1 | 6 | 24)))
         {
             return Err("SCOPE");
         }
@@ -145,7 +158,7 @@ fn shock(mut m: Market, delta: D) -> Market {
     m.pool.y = m.pool.y * (d(1) + delta);
     m
 }
-struct Decision<'a> {
+pub(crate) struct Decision<'a> {
     g: Grid,
     policy: &'a Policy<'a>,
     signal: [Signal; 9],
@@ -263,19 +276,66 @@ impl<'a> Decision<'a> {
         }
         u
     }
+    pub(crate) fn route_units(
+        &self,
+        minimum: [Option<usize>; 9],
+        hold: bool,
+        capital: Units,
+    ) -> Units {
+        if hold {
+            return [0; 9];
+        }
+        match self.policy.mode {
+            "demand" => {
+                let mut needs = minimum.map(|n| n.unwrap_or(N + 1));
+                for &i in &self.policy.scope {
+                    if needs[i] > 0 && self.policy.priority != Some(i) && self.signal[i].bars == 0 {
+                        needs[i] = N + 1
+                    }
+                }
+                self.demand_for(needs)
+            }
+            // Independent fallback when all external liquidity disappears.
+            "robust" => self.pad(self.cheapest(self.needs), false, true),
+            "coverage" => self.pad(capital, true, false),
+            _ => capital,
+        }
+    }
+    pub(crate) fn mode(&self) -> &str {
+        self.policy.mode
+    }
+    pub(crate) fn fallback(&self, i: usize, u: usize) -> (bool, bool) {
+        let nominal = self.risk(i, u, false) <= self.policy.args.target;
+        let stressed = fire::loss(
+            shock(self.g.markets[i], -self.signal[i].tail),
+            self.g.table[i][u],
+            Args {
+                robust: true,
+                ..self.policy.args
+            },
+            self.policy.exit,
+        ) <= self.policy.args.target;
+        (nominal, nominal && stressed)
+    }
     fn demand_status(&self, i: usize) -> &'static str {
+        self.status_for(i, self.needs)
+    }
+    fn demand(&self) -> Units {
+        self.demand_for(self.needs)
+    }
+    fn status_for(&self, i: usize, needs: Units) -> &'static str {
         let s = &self.signal[i];
-        if self.needs[i] > N {
+        if needs[i] > N {
             return "UNMET";
         }
         if self.policy.priority == Some(i) {
             return "PRIORITY";
         }
-        if self.needs[i] == 0 {
+        if needs[i] == 0 {
             return "INTACT";
         }
         let Some(v) = s.volume else { return "MISSING" };
-        if v <= d(0) || v * d(100) < self.spend(i, self.needs[i]) * self.policy.floor {
+        if v <= d(0) || v * d(100) < self.spend(i, needs[i]) * self.policy.floor {
             return "BELOW_FLOOR";
         }
         "ELIGIBLE"
@@ -290,15 +350,15 @@ impl<'a> Decision<'a> {
         // Weights combine turnover and activity, with a discount for sparse observations.
         (d(80) * signal.volume.unwrap_or_default() / total + d(20) * n / bars) * reliability
     }
-    fn demand(&self) -> Units {
+    fn demand_for(&self, needs: Units) -> Units {
         let (total, bars) = self.totals();
         let mut picked = [0; 9];
         let mut left = N;
         let mut options = vec![];
         for &i in &self.policy.scope {
-            match self.demand_status(i) {
+            match self.status_for(i, needs) {
                 "PRIORITY" => {
-                    picked[i] = self.needs[i];
+                    picked[i] = needs[i];
                     left -= picked[i]
                 }
                 "ELIGIBLE" => options.push((i, self.demand_weight(i, total, bars))),
@@ -315,7 +375,7 @@ impl<'a> Decision<'a> {
             for (j, &(i, w)) in options.iter().enumerate() {
                 if mask & (1 << j) != 0 {
                     value = value + w;
-                    units[i] = self.needs[i];
+                    units[i] = needs[i];
                     used += units[i];
                 }
             }
@@ -697,14 +757,19 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
                 return Err("FEED");
             }
             if replay && t > warmup {
-                windows.push(window(data, t - 1, policy))
+                if p.get("route_horizon").is_none() {
+                    windows.push(window(data, t - 1, policy))
+                }
             }
         }
     }
     let n = policy.scope.len();
     let mut body = json!({"scope":"NATIVE_ONLY","method":"ALLOCATION_V2","frame":end,"budget_slices":N,"pairs":policy.scope.iter().map(|&i|KEYS[i]).collect::<Vec<_>>(),
  "replay":if p["dataset"]=="history"{"RECORDED"}else{"ARCHIVED"}});
-    if replay {
+    if let Some(h) = p["route_horizon"].as_u64() {
+        body["scope"] = "MULTI_VENUE".into();
+        body["route_replay"] = route_replay::run(data, policy, h as usize, venues::historical);
+    } else if replay {
         body["warmup_hours"] = warmup.into();
         body["summary"] = summary(&windows, n);
         body["requested_hours"] = hours.into();
@@ -733,7 +798,9 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
             policy.args,
             policy.exit,
             p["dataset"] == "history",
+            &z,
         );
+        body["proposal"] = treasury_report::report(&body["plan"], &body["venue_review"], policy);
         body["treasury"] = treasury(data, last, policy, &body["plan"], &body["venue_review"]);
         body["rows"] = json!(ALL.map(|i| {
             let k = KEYS[i];
@@ -833,13 +900,64 @@ mod tests {
         json!({"dataset":"bundle","budget_usdc":"100000","trade_usdc":"100","target_bps":"100","include_aquarius":false,"objective":"robust","exit_pct":50,"asset_id":"all","priority_pair":"","allocator":"v2","hours":12,"observed_ms":RECORDING["frames"][12]["proof"]["observed_ms"]})
     }
     #[test]
+    fn route_replay_requires_observed_endpoints() {
+        let mut p = sample();
+        p["route_horizon"] = 1.into();
+        assert!(Policy::parse(&p, true).is_err());
+        p["dataset"] = "history".into();
+        p["hours"] = 72.into();
+        assert!(Policy::parse(&p, true).is_ok());
+        p["route_horizon"] = 3.into();
+        assert!(Policy::parse(&p, true).is_err());
+        p["route_horizon"] = 24.into();
+        p["include_recovery"] = true.into();
+        assert!(Policy::parse(&p, true).is_err());
+    }
+    #[test]
+    fn routes_obey_issuer_demand_stress_and_hold() {
+        for mode in ["capital", "demand", "robust", "coverage"] {
+            let mut p = sample();
+            p["objective"] = mode.into();
+            if mode == "demand" {
+                p["min_turnover_pct"] = "1000".into();
+            }
+            let policy = Policy::parse(&p, true).unwrap();
+            let z = Decision::new(&RECORDING, 12, &policy);
+            let mut u = [0; 9];
+            u[0] = 5;
+            assert_eq!(z.route_units([Some(5); 9], true, u), [0; 9]);
+            let chosen = z.route_units([Some(5); 9], false, u);
+            assert!(chosen.iter().sum::<usize>() <= 90);
+            if mode == "robust" {
+                for i in ALL {
+                    if chosen[i] > 0 {
+                        assert!(z.fallback(i, chosen[i]).1)
+                    }
+                }
+            }
+            if mode == "demand" {
+                for i in ALL {
+                    if chosen[i] > 0 {
+                        assert!(z.signal[i].volume.unwrap() >= z.spend(i, chosen[i]) * d(10))
+                    }
+                }
+            }
+        }
+    }
+    #[test]
     fn treasury_warns_only_from_adjacent_data() {
         let p = sample();
         let policy = Policy::parse(&p, true).unwrap();
         let mut data = RECORDING.clone();
         let plan = Decision::new(&data, 12, &policy).preview(&data["frames"][12]);
-        let mut venue =
-            venues::compare(&data["frames"][12], &plan, policy.args, policy.exit, false);
+        let mut venue = venues::compare(
+            &data["frames"][12],
+            &plan,
+            policy.args,
+            policy.exit,
+            false,
+            &Decision::new(&data, 12, &policy),
+        );
         let k = KEYS[0];
         for field in ["x", "y"] {
             data["frames"][11]["markets"][k]["pools"][0][field] =
