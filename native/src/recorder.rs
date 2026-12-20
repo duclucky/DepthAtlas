@@ -70,6 +70,17 @@ pub fn client() -> Res<Client> {
         .map_err(|_| "CLIENT")
 }
 pub(crate) fn fetch(c: &Client, url: &str, p: &V) -> Res<(V, Option<i64>)> {
+    fetch_with_deadline(c, url, p, None)
+}
+fn final_bar_attempt(deadline: Option<i64>, at: i64) -> bool {
+    deadline.is_some_and(|end| end.saturating_sub(at) >= 27000)
+}
+fn fetch_with_deadline(
+    c: &Client,
+    url: &str,
+    p: &V,
+    deadline: Option<i64>,
+) -> Res<(V, Option<i64>)> {
     let req = if url == RPC {
         check(matches!(
             p["method"].as_str(),
@@ -104,11 +115,20 @@ pub(crate) fn fetch(c: &Client, url: &str, p: &V) -> Res<(V, Option<i64>)> {
         )?;
         c.get(url)
     };
-    for attempt in 0..2 {
+    for attempt in 0..3 {
+        let timeout = if attempt == 2 {
+            if !final_bar_attempt(deadline, now()) {
+                return Err("UPSTREAM");
+            }
+            Duration::from_secs(25)
+        } else {
+            Duration::from_secs(12)
+        };
         let response = req
             .try_clone()
             .ok_or("REQUEST")?
             .header("Accept", "application/json")
+            .timeout(timeout)
             .send();
         match response {
             Ok(resp) if resp.status().as_u16() == 200 => {
@@ -134,13 +154,21 @@ pub(crate) fn fetch(c: &Client, url: &str, p: &V) -> Res<(V, Option<i64>)> {
             Ok(r) if r.status().as_u16() == 429 => return Err("RATE_LIMIT"),
             Ok(r) if !r.status().is_server_error() => return Err("HTTP"),
             _ if attempt == 0 => std::thread::sleep(Duration::from_millis(600)),
+            _ if attempt == 1 && final_bar_attempt(deadline, now()) => {
+                eprintln!("candle request delayed, one bounded retry");
+                std::thread::sleep(Duration::from_millis(1500))
+            }
+            Err(e) if e.is_timeout() => return Err("TIMEOUT"),
             _ => return Err("UPSTREAM"),
         }
     }
     Err("UPSTREAM")
 }
 fn obs(c: &Client, url: String) -> Res<V> {
-    let (body, seq) = fetch(c, &url, &V::Null)?;
+    observation(c, url, None)
+}
+fn observation(c: &Client, url: String, deadline: Option<i64>) -> Res<V> {
+    let (body, seq) = fetch_with_deadline(c, &url, &V::Null, deadline)?;
     Ok(
         json!({"url":url,"body":body,"latest_ledger":seq,"observed_ms":now(),"body_sha256":digest(&body)}),
     )
@@ -429,7 +457,7 @@ fn job(c: &Client, j: usize, slot: i64) -> Res<(V, V, V)> {
         return Ok((b, e, p));
     }
     let i = j - 10;
-    let b = obs(c, trade_url(i, slot))?;
+    let b = observation(c, trade_url(i, slot), Some(slot + 120000))?;
     let x = bar(i, slot, &b, now())?;
     Ok((b, V::Null, x))
 }
@@ -452,6 +480,7 @@ pub fn tick(path: &Path) -> Res<Option<V>> {
                         break;
                     }
                     if let Ok((b, e, p)) = job(c, i, slot)
+                        .inspect_err(|code| eprintln!("source {i} slot {slot} {code}"))
                         && canonical(&b).len() <= 4000000
                     {
                         let _ = tx.send((i, b, e, p));
@@ -538,6 +567,13 @@ pub(crate) fn supervise_job<T: Send + 'static>(
         eprintln!("{label} deadline or worker failure; restarting isolated service");
         std::process::exit(75)
     })
+}
+#[test]
+fn bar_retry_has_a_hard_cutoff() {
+    assert!(final_bar_attempt(Some(120000), 93000));
+    assert!(!final_bar_attempt(Some(120000), 93001));
+    assert!(!final_bar_attempt(None, 0));
+    assert!(!final_bar_attempt(Some(1), 500));
 }
 #[test]
 fn stalled_job_does_not_block_supervisor() {
