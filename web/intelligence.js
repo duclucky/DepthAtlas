@@ -125,6 +125,12 @@ function drawTimeline(r){
   root.append(node('h3',labLabel(r)+' · '+reviewTime(r.points[0].slot)+' → '+reviewTime(r.points.at(-1).slot)));
   const charts=node('div','','history-charts');
   timelineGraph(charts,r,'price','Native reserve price · '+r.quote.code,'gold');
+  if(r.recovery?.kind==='HORIZON_EFFECTS_V1'&&r.recovery.points?.length){
+    const points=r.recovery.points,summary=points.filter(p=>p.price!=null).length+' reconstructed reserve points · '+points.filter(p=>p.volume!=null).length+' recovered trade intervals';
+    root.append(node('p',summary+' · Horizon history, separate from original recordings.','rd-note'));
+    if(points.some(p=>p.price!=null))timelineGraph(charts,{...r,points},'price','Reconstructed native price · '+r.quote.code,'dim');
+    if(points.some(p=>p.volume!=null))timelineGraph(charts,{...r,points},'volume','Recovered trade volume · '+r.base.code,'dim');
+  }
   timelineGraph(charts,r,'volume','Prior 5 min volume · '+r.base.code,'green');
   timelineGraph(charts,r,'depth','Observed depth index','dim');
   timelineGraph(charts,r,'top_pct','Largest venue · %','gold');

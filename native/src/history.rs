@@ -162,6 +162,57 @@ fn checked(r: &Row, at: i64) -> Res<V> {
     )?;
     Ok(v)
 }
+pub(crate) fn partial_ranges(path: &Path) -> Res<Vec<(i64, i64, Option<usize>)>> {
+    let db = open(path, false)?;
+    let mut q =
+        sql(db.prepare("SELECT * FROM cycles WHERE state='PARTIAL' ORDER BY slot DESC LIMIT 64"))?;
+    let mut gaps = vec![];
+    for r in sql(q.query_map([], row))? {
+        let r = sql(r)?;
+        let m = checked(&r, feed::now())?;
+        for (i, k) in KEYS.iter().enumerate() {
+            if m["ids"][format!("bar/{k}")].is_null() {
+                gaps.push((r.0 - STEP, r.0, Some(i)))
+            }
+        }
+    }
+    Ok(gaps)
+}
+pub(crate) fn boundaries(path: &Path) -> Res<Vec<(V, V)>> {
+    let db = open(path, false)?;
+    let mut q = sql(db.prepare("SELECT slot FROM cycles WHERE state='COMPLETE' ORDER BY slot"))?;
+    let slots =
+        sql(sql(q.query_map([], |r| r.get::<_, i64>(0)))?.collect::<rusqlite::Result<Vec<_>>>())?;
+    let point = |s: i64| -> Res<V> {
+        let m = checked(
+            &sql(db.query_row("SELECT * FROM cycles WHERE slot=?", [s], row))?,
+            feed::now(),
+        )?;
+        let mut out = json!({"slot":s});
+        for (i, k) in KEYS.into_iter().enumerate() {
+            let b = raw(&db, &m, k)?;
+            let (src, p) = replay_native(&b, i)?;
+            check(src["capture_id"] == m["ids"][k])?;
+            out[k] = json!({"id":src["capture_id"],"ledger":p["ledger"],"pool":b["observations"][1]["body"]["_embedded"]["records"][0]});
+        }
+        Ok(out)
+    };
+    let mut gaps = vec![];
+    for p in slots.windows(2) {
+        if p[1] - p[0] <= STEP || p[1] - p[0] > 7 * DAY {
+            continue;
+        }
+        let n: i64 = sql(db.query_row(
+            "SELECT count(*) FROM cycles WHERE slot>? AND slot<? AND ended IS NOT NULL",
+            [p[0], p[1]],
+            |r| r.get(0),
+        ))?;
+        if n == 0 {
+            gaps.push((point(p[0])?, point(p[1])?))
+        }
+    }
+    Ok(gaps)
+}
 fn status(db: &Connection, at: i64) -> Res<V> {
     let mut out = json!({"network":"MAINNET","policy_id":POLICY,"execution_authorized":false,"signing_available":false,"submission_available":false,
  "ready":false,"pairs":0,"state":"NO_DATA","slot":null,"observed_ms":null});
@@ -291,7 +342,7 @@ fn timeline(db: &Connection, k: &str, days: i64, at: i64) -> Res<V> {
  "execution_authorized":false,"draft_authorized":false,"network_called":false,"claim_status":"INFERRED",
  "pair_id":k,"base":pair["base"],"quote":pair["quote"],"days":days,"step_ms":STEP,"start_ms":first,"end_slot_ms":end,
  "expected":days*288,"slots":count,"missing":days*288-count,"interrupted":interrupted,"damaged":damaged,"partial":partial,
- "usable":usable,"adjacent":adjacent,"bars":bars,"latest":latest,"points":points,"last_state":state,
+ "usable":usable,"adjacent":adjacent,"bars":bars,"latest":latest,"points":points,"recovery":recovery::timeline(i,first,end,&points),"last_state":state,
  "stalled":latest["slot"].as_i64().is_none_or(|s|end-s>STEP)}),
     )
 }

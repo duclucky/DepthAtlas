@@ -33,6 +33,14 @@ impl<'a> Policy<'a> {
             return Err("OBJECTIVE");
         }
         let mut basic = p.clone();
+        if let Some(value) = basic
+            .as_object_mut()
+            .ok_or("SCOPE")?
+            .remove("include_recovery")
+            && (!replay || value != true || p["dataset"] != "history")
+        {
+            return Err("SCOPE");
+        }
         let floor = if mode == "demand" {
             amount(
                 &basic
@@ -668,7 +676,11 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
         if f.is_null() {
             continue;
         }
-        feed::validate(f, at)?;
+        if p["include_recovery"] == true && replay {
+            recovery::validate(f, at)?;
+        } else {
+            feed::validate(f, at)?;
+        }
         let decision = volumes[t]["decision"].as_i64().ok_or("FEED")?;
         let time = f["proof"]["observed_ms"].as_i64().ok_or("FEED")?;
         let slot = f["proof"]["started_ms"].as_i64().ok_or("FEED")? / 300000;
@@ -699,6 +711,18 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
         body["eligible_hours"] = windows.len().into();
         body["missed_hours"] = (hours - windows.len()).into();
         body["anchors"] = json!(frames.iter().map(|f| &f["proof"]).collect::<Vec<_>>());
+        if p["include_recovery"] == true {
+            let count = frames[warmup..]
+                .windows(2)
+                .filter(|w| {
+                    w.iter().all(|f| !f.is_null())
+                        && w.iter().any(|f| f["proof"]["retrospective"] == true)
+                })
+                .count();
+            body["recovery"] = data["recovery"].clone();
+            body["recovery"]["reconstructed_hours"] = json!(count);
+            body["replay"] = "RETROSPECTIVE".into();
+        }
         body["windows"] = V::Array(windows);
     } else {
         let z = Decision::new(data, last, policy);
@@ -781,10 +805,15 @@ pub fn run(p: &V, replay: bool, hosted: bool) -> Res<V> {
     if f.last["proof"] != f.anchors["frames"][h + 6]["proof"] {
         return Err("FEED");
     }
+    let recovered = if replay && p["include_recovery"] == true {
+        Some(recovery::replay(&data)?)
+    } else {
+        None
+    };
     let result = compute(
         p,
         &policy,
-        f.anchors,
+        recovered.as_ref().unwrap_or(f.anchors),
         f.at.as_i64().ok_or("FEED")?,
         h,
         replay,

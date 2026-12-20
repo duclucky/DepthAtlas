@@ -1,7 +1,7 @@
 //! Separate public observations from model assumptions. No interpolation across missing feeds.
 use crate::{decimal::*, math::Market, recorder::*, *};
 use reqwest::blocking::Client;
-fn catalog() -> Vec<String> {
+pub(crate) fn catalog() -> Vec<String> {
     scan::edges()
         .into_iter()
         .flat_map(|(a, b)| [a, b])
@@ -43,6 +43,7 @@ pub(crate) fn collect(c: &Client, slot: i64) -> V {
 }
 fn consensus(feeds: &[V], clock: i64) -> V {
     let mut checked = vec![];
+    let mut dex = None;
     let mut valid = std::collections::BTreeMap::new();
     for f in feeds {
         let mut v = f.clone();
@@ -50,7 +51,7 @@ fn consensus(feeds: &[V], clock: i64) -> V {
             continue;
         };
         let limit = match f["provider"].as_str() {
-            Some("Reflector") => 900000,
+            Some("Reflector" | "Reflector DEX") => 900000,
             Some("RedStone") => 3600000,
             _ => continue,
         };
@@ -64,14 +65,18 @@ fn consensus(feeds: &[V], clock: i64) -> V {
             continue;
         }
         let price = dec(p);
-        let good = t > 0
+        let relative = f["provider"] == "Reflector DEX";
+        let good = f["unit"] == if relative { "USDC" } else { "USD" }
+            && t > 0
             && t <= f["at"].as_i64().unwrap_or_default()
             && t <= clock
             && clock - t <= limit
             && price > d(0);
         v["accepted"] = good.into();
         v["max_age_ms"] = limit.into();
-        if good {
+        if good && relative {
+            dex = Some(p.to_owned());
+        } else if good {
             valid.insert(key(&f["provider"]), price);
         }
         checked.push(v);
@@ -93,13 +98,103 @@ fn consensus(feeds: &[V], clock: i64) -> V {
             "AGREED"
         }
     };
-    json!({"state":state,"price_usd":mid,"spread_bps":spread,"feeds":checked})
+    json!({"dex_usdc":dex,"state":state,"price_usd":mid,"spread_bps":spread,"feeds":checked})
 }
-pub(crate) fn review(frame: &V, extra: &V, slot: i64, hosted: bool) -> V {
+// Two-sided SDEX midpoints are independent of native pool reserves, not oracle attestations.
+// Bridge only through an already anchored asset. Do not recursively promote book quotes.
+fn references(frame: &V, book: &V, assets: &mut [V], slot: i64) {
+    let circle = scan::name(&DATA["pairs"][0]["quote"]);
+    let usd = assets
+        .iter()
+        .find(|a| a["asset"] == circle)
+        .and_then(|a| a["price_usd"].as_str())
+        .map(dec);
+    let mut anchors = std::collections::BTreeMap::new();
+    for a in assets.iter_mut() {
+        if let Some(p) = a["price_usd"].as_str() {
+            anchors.insert(key(&a["asset"]).to_string(), (dec(p), "TWO_USD_FEEDS"));
+        } else if let Some(p) = a["dex_usdc"].as_str().map(dec)
+            && let Some(peg) = usd
+            && a["state"] != "DIVERGENT"
+        {
+            let value = p * peg;
+            a["reference_usd"] = value.full().into();
+            a["reference_kind"] = "REFLECTOR_DEX_VIA_USDC".into();
+            anchors.insert(key(&a["asset"]).to_string(), (value, "SINGLE_DEX_FEED"));
+        }
+    }
+    for a in assets {
+        let id = key(&a["asset"]).to_owned();
+        let mut best = None;
+        for (i, (base, quote)) in scan::edges().into_iter().enumerate() {
+            let (other, invert) = if id == base {
+                (quote, false)
+            } else if id == quote {
+                (base, true)
+            } else {
+                continue;
+            };
+            let Some(&(unit, kind)) = anchors.get(&other) else {
+                continue;
+            };
+            let k = KEYS[i];
+            let m = Market::read(&frame["markets"][k]);
+            if venues::compare_book(book, i, &frame["proof"]["sources"][k], slot, m, d(1), d(1))
+                .is_err()
+            {
+                continue;
+            }
+            let s = &book["rows"][k]["source"];
+            if let Some((mid, spread)) = book_mid(&s["body"], invert)
+                && best.as_ref().is_none_or(|(gap, _)| spread < *gap)
+            {
+                best = Some((
+                    spread,
+                    json!({"pair":k,"via":other,"anchor":kind,"usd":(mid*unit).full(),"spread_bps":spread.bps(),"ledger":s["ledger"],"observed_ms":s["observed_ms"],"source":s["url"],"wide":spread>d(500)}),
+                ));
+            }
+        }
+        if let Some((_, b)) = best {
+            a["book_reference"] = b;
+        }
+    }
+}
+fn book_mid(v: &V, invert: bool) -> Option<(D, D)> {
+    let price = |s: &str| -> Option<D> {
+        let r = &v[s][0]["price_r"];
+        let n = pos(&r["n"]).ok()?;
+        let den = pos(&r["d"]).ok()?;
+        if n > i32::MAX as i64 || den > i32::MAX as i64 {
+            return None;
+        }
+        Some(d(n) / d(den))
+    };
+    let (b, a) = (price("bids")?, price("asks")?);
+    if b >= a {
+        return None;
+    }
+    let (lo, hi) = if invert { (d(1) / a, d(1) / b) } else { (b, a) };
+    Some(((lo + hi) / d(2), (hi - lo) * d(20000) / (hi + lo)))
+}
+#[test]
+fn separate_marks() {
+    let v = json!({"bids":[{"price_r":{"n":2,"d":1}}],"asks":[{"price_r":{"n":4,"d":1}}]});
+    assert_eq!(book_mid(&v, false).unwrap().0, d(3));
+    assert_eq!(book_mid(&v, true).unwrap().0, dec("0.375"));
+    assert!(book_mid(&json!({}), false).is_none());
+    let dex = json!({"provider":"Reflector DEX","unit":"USDC","published_ms":1000,"at":1000,"price":"0.1"});
+    let usd =
+        json!({"provider":"RedStone","unit":"USD","published_ms":1000,"at":1000,"price":"0.1"});
+    let x = consensus(&[dex.clone(), usd], 1001);
+    assert_eq!(x["dex_usdc"], "0.1");
+    assert!(x["price_usd"].is_null());
+    assert!(consensus(&[dex], 902000)["dex_usdc"].is_null());
+}
+pub(crate) fn review(frame: &V, extra: &V, book: &V, slot: i64, hosted: bool) -> V {
     let src = &frame["proof"]["sources"]["xlm-usdc"];
     let risk = &extra["risk"];
     let now = feed::now();
-    let assets = catalog()
+    let mut assets = catalog()
         .into_iter()
         .map(|asset| {
             let row = &risk["flags"][&asset];
@@ -128,26 +223,32 @@ pub(crate) fn review(frame: &V, extra: &V, slot: i64, hosted: bool) -> V {
             v
         })
         .collect::<Vec<_>>();
+    references(frame, book, &mut assets, slot);
     let ref_price = |asset: &str| {
-        assets
-            .iter()
-            .find(|a| a["asset"] == asset)
-            .and_then(|a| a["price_usd"].as_str())
-            .map(dec)
+        assets.iter().find(|a| a["asset"] == asset).and_then(|a| {
+            a["price_usd"]
+                .as_str()
+                .map(|s| (dec(s), "DUAL_USD"))
+                .or_else(|| {
+                    a["reference_usd"]
+                        .as_str()
+                        .map(|s| (dec(s), "SINGLE_DEX_FEED"))
+                })
+        })
     };
     let mut gaps = json!({});
     for (i, (a, b)) in scan::edges().iter().enumerate() {
-        if let (Some(x), Some(y)) = (ref_price(a), ref_price(b)) {
+        if let (Some((x, base)), Some((y, quote))) = (ref_price(a), ref_price(b)) {
             let mid = Market::read(&frame["markets"][KEYS[i]]).price;
             let delta = (mid * y / x - d(1)).abs() * d(10000);
-            gaps[KEYS[i]] = json!({"gap_bps":delta.bps(),"alert":delta>d(100)})
+            gaps[KEYS[i]] = json!({"base_source":base,"quote_source":quote,"gap_bps":delta.bps(),"alert":delta>d(100)})
         }
     }
     json!({"assets":assets,"market_deviations":gaps,"as_of_ms":if hosted{Some(now)}else{None},"status":if !hosted{"ARCHIVE"}else if risk.is_null(){"UNAVAILABLE"}else{"RECORDED"}})
 }
 #[test]
 fn reject_bad_consensus() {
-    let a = json!({"provider":"Reflector","price":"1","at":4000000,"published_ms":3999000});
+    let a = json!({"provider":"Reflector","unit":"USD","price":"1","at":4000000,"published_ms":3999000});
     let mut b = a.clone();
     b["provider"] = "RedStone".into();
     let state = |b: V| consensus(&[a.clone(), b], 4000000)["state"].clone();

@@ -107,7 +107,7 @@ fn get(uri: &Uri) -> Response {
         "/readyz" => failure(503, "ARCHIVE_ONLY"),
         "/api/status" => json(
             &json!({"network":"MAINNET","mode":"READ_ONLY","source":"https://horizon.stellar.org/",
- "product":"DepthAtlas","engine":"Rust","issuer_launch":true,"route_analysis":true,"oracle_review":true,"judge_tour":true,"wallet_required":false,"signing_available":false,"submission_available":false,
+ "product":"DepthAtlas","engine":"Rust","historical_recovery":hosted()&&recovery::available(),"curve_reference":true,"issuer_launch":true,"route_analysis":true,"oracle_review":true,"judge_tour":true,"wallet_required":false,"signing_available":false,"submission_available":false,
  "execution_authorized":false,"testnet_flow_available":false,"public_reads_available":false,
  "recording_available":hosted(),"hosted_history":hosted(),"freshness_policy_id":POLICY,"snapshots_available":true,
  "pair_cache":true,"pair_catalog":true,"decision_dashboard":true,"strategy_lab":true,"intelligence":true,
@@ -265,6 +265,37 @@ async fn handle(
 // Blocking collectors must not share Tokio's scheduler or its thread parker.
 fn main() {
     match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [k, db, a, b] if k == "--verify-recovery" => {
+            if let Err(e) = recovery::verify(
+                std::path::Path::new(db),
+                std::path::Path::new(a),
+                std::path::Path::new(b),
+            ) {
+                eprintln!("recovery {e}");
+                std::process::exit(1)
+            }
+        }
+        [k, db, out] if k == "--recover-bars" => {
+            if let Err(e) =
+                recovery::recover_bars(std::path::Path::new(db), std::path::Path::new(out))
+            {
+                eprintln!("bars {e}");
+                std::process::exit(1)
+            }
+        }
+        [k, db, out] if k == "--recover" => {
+            if let Err(e) = recovery::build(std::path::Path::new(db), std::path::Path::new(out)) {
+                eprintln!("recovery {e}");
+                std::process::exit(1)
+            }
+        }
+        [k] if k == "--tick" => match recorder::tick(std::path::Path::new(recorder::DB)) {
+            Ok(v) => println!("{}", json!(v)),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        },
         [k] if k == "--record" => recorder::supervise(std::path::Path::new(recorder::DB)),
         [k] if k == "--books" => venues::collect(),
         _ => server(),
@@ -287,16 +318,6 @@ async fn server() {
             return;
         }
 
-        [k] if k == "--tick" => {
-            match recorder::tick(db) {
-                Ok(v) => println!("{}", json!(v)),
-                Err(e) => {
-                    eprintln!("{e}");
-                    std::process::exit(1)
-                }
-            }
-            return;
-        }
         [k] if k == "--ready" => {
             let r = history::probe(db).unwrap_or(V::Null);
             println!("{r}");

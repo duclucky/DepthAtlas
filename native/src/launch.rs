@@ -138,11 +138,20 @@ fn first(max: i64, pass: impl Fn(i64) -> bool) -> Option<i64> {
     Some(hi)
 }
 pub fn run(p: &V, hosted: bool) -> Res<V> {
-    let plan = Plan::read(p)?;
+    let mut params = p.clone();
+    let include = params
+        .as_object_mut()
+        .ok_or("SCOPE")?
+        .remove("include_recovery");
+    if let Some(x) = &include {
+        check(*x == true && hosted && p["dataset"] == "history")?;
+    }
+    let plan = Plan::read(&params)?;
     let shock = p["depeg_pct"].as_i64().ok_or("SHOCK")?;
     check([0, 1, 3, 5, 10, 20].contains(&shock))?;
     let h = p["hours"].as_u64().ok_or("HOURS")? as usize;
     let input;
+    let enriched;
     let (frames, at) = if p["dataset"] == "bundle" && h == 12 {
         (
             arr(&benchmark::RECORDING["frames"]),
@@ -152,7 +161,12 @@ pub fn run(p: &V, hosted: bool) -> Res<V> {
         input = allocation::inputs(h)?;
         let source = feed::recorded(&input)?;
         check(source.last["proof"] == input["anchors"]["frames"][h + 6]["proof"])?;
-        (arr(&input["anchors"]["frames"]), &input["at"])
+        if include.is_some() {
+            enriched = recovery::replay(&input)?;
+            (arr(&enriched["frames"]), &input["at"])
+        } else {
+            (arr(&input["anchors"]["frames"]), &input["at"])
+        }
     } else {
         return Err("SCOPE");
     };
@@ -164,13 +178,18 @@ pub fn run(p: &V, hosted: bool) -> Res<V> {
         if f.is_null() {
             continue;
         }
-        feed::validate(f, at.as_i64().ok_or("FEED")?)?;
+        let clock = at.as_i64().ok_or("FEED")?;
+        if include.is_some() {
+            recovery::validate(f, clock)?
+        } else {
+            feed::validate(f, clock)?
+        }
         let proof = &f["proof"];
         check(
             proof["started_ms"].as_i64().ok_or("FEED")? / recorder::STEP + 12 * (h - i) as i64
                 == end_slot,
         )?;
-        evidence.push(json!({"observed_ms":proof["observed_ms"],"capture_id":proof["sources"]["xlm-usdc"]["capture_id"]}));
+        evidence.push(json!({"retrospective":proof["retrospective"]==true,"retrieved_ms":proof["retrieved_ms"],"observed_ms":proof["observed_ms"],"capture_id":proof["sources"]["xlm-usdc"]["capture_id"]}));
     }
     let samples = frames[frames.len() - h - 1..]
         .iter()
@@ -194,12 +213,14 @@ pub fn run(p: &V, hosted: bool) -> Res<V> {
         at,
         "ISSUER_LAUNCH",
         p,
-        json!({"hypothetical":true,"bridge_evidence":evidence,"source_ms":last["proof"]["observed_ms"],"xlm_usdc":m.price.full(),"samples":samples.len(),"requested_samples":h+1,"recommended":best,"rows":rows,"supply_cap_usdc":plan.cap(),"model":"BALANCED_V1","signing_available":false,"submission_available":false}),
+        json!({"hypothetical":true,"bridge_evidence":evidence,"reconstructed_samples":evidence.iter().filter(|s|s["retrospective"]==true).count(),"source_ms":last["proof"]["observed_ms"],"xlm_usdc":m.price.full(),"samples":samples.len(),"requested_samples":h+1,"recommended":best,"rows":rows,"supply_cap_usdc":plan.cap(),"model":"BALANCED_V1","signing_available":false,"submission_available":false}),
     );
     out.as_object_mut().unwrap().remove("step_pct");
     out.as_object_mut().unwrap().remove("report_id");
     out["mode"] = if p["dataset"] == "bundle" {
         "ARCHIVE_SIMULATION"
+    } else if include.is_some() {
+        "RETROSPECTIVE_SIMULATION"
     } else {
         "RECORDED_SIMULATION"
     }

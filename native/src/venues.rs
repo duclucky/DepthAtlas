@@ -91,17 +91,19 @@ fn supplement(slot: i64) -> Res<()> {
         let axis = scope.spawn(|| routes::axes(&c, slot));
         let aqua = scope.spawn(|| soroban::aqua_checks(&c, slot).unwrap_or_default());
         let risk = scope.spawn(|| risk::collect(&c, slot));
-        json!({"slot":slot,"network":NETWORK,"paths":paths.join().unwrap_or_default(),"axis":axis.join().unwrap_or_default(),"aqua":aqua.join().unwrap_or_default(),"risk":risk.join().unwrap_or_default()})
+        let curve = scope.spawn(|| soroban::curve(&c, slot).unwrap_or_default());
+        json!({"slot":slot,"network":NETWORK,"paths":paths.join().unwrap_or_default(),"axis":axis.join().unwrap_or_default(),"aqua":aqua.join().unwrap_or_default(),"risk":risk.join().unwrap_or_default(),"curve":curve.join().unwrap_or_default()})
     });
     check(feed::now() - slot < STEP)?;
     let name = context_path(slot);
     let temp = format!("{name}.next");
     println!(
-        "context {slot} paths {} axis {} aqua {} feeds {}",
+        "context {slot} paths {} axis {} aqua {} feeds {} curve {}",
         value["paths"].as_object().map_or(0, |r| r.len()),
         value["axis"].as_object().map_or(0, |r| r.len()),
         value["aqua"].as_object().map_or(0, |r| r.len()),
-        value["risk"]["feeds"].as_array().map_or(0, |a| a.len())
+        value["risk"]["feeds"].as_array().map_or(0, |a| a.len()),
+        value["curve"].as_array().map_or(0, |a| a.len())
     );
     fs::write(&temp, seal(value).to_string())
         .and_then(|_| fs::rename(temp, name))
@@ -385,7 +387,7 @@ pub fn compare(frame: &V, plan: &V, args: Args, exit: i64, hosted: bool) -> V {
         V::Null
     };
     let paths = routes::analyze(frame, &data, &extra, slot, &mut rows, args, exit);
-    json!({"risk":risk::review(frame,&extra,slot,hosted),"paths":paths,"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
+    json!({"curve":soroban::curve_review(&extra,slot,&proof["sources"]["xlm-usdc"]),"risk":risk::review(frame,&extra,&data,slot,hosted),"paths":paths,"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
     "review_capital_usdc":overlap.fixed(),"historical_replay":false,"execution_authorized":false})
 }
 

@@ -87,6 +87,7 @@ pub(crate) fn fetch(c: &Client, url: &str, p: &V) -> Res<(V, Option<i64>)> {
                     || [
                         "ledgers/",
                         "liquidity_pools?",
+                        "liquidity_pools/",
                         "trade_aggregations?",
                         "order_book?",
                         "paths/strict-send?",
@@ -111,14 +112,20 @@ pub(crate) fn fetch(c: &Client, url: &str, p: &V) -> Res<(V, Option<i64>)> {
                     .map(|v| pos(&json!(v.to_str().unwrap_or(""))))
                     .transpose()?;
                 let mut body = vec![];
-                resp.take(512001)
+                let cap = if url.starts_with("https://horizon.stellar.org/liquidity_pools/") {
+                    1600000
+                } else {
+                    512000
+                };
+                resp.take(cap + 1)
                     .read_to_end(&mut body)
                     .map_err(|_| "READ")?;
-                check(body.len() <= 512000)?;
+                check(body.len() <= cap as usize)?;
                 let data = wire::exact(&body)?;
                 check(data.is_object())?;
                 return Ok((data, seq));
             }
+            Ok(r) if r.status().as_u16() == 429 => return Err("RATE_LIMIT"),
             Ok(r) if !r.status().is_server_error() => return Err("HTTP"),
             _ if attempt == 0 => std::thread::sleep(Duration::from_millis(600)),
             _ => return Err("UPSTREAM"),
@@ -220,7 +227,7 @@ fn capture(c: &Client, i: usize) -> Res<V> {
         json!({"kind":"POOL_CAPTURE","network":"MAINNET","schema_version":1,"source":H,"started_ms":start,"observed_ms":now(),"observations":[first,pool,ledger,end]}),
     )
 }
-fn time_ms(v: &V) -> Res<i128> {
+pub(crate) fn time_ms(v: &V) -> Res<i128> {
     let s = strv(v)?;
     check((s.len() == 20 || (s.len() == 24 && s.as_bytes()[19] == b'.')) && s.ends_with('Z'))?;
     Ok(
@@ -562,4 +569,44 @@ pub fn supervise(path: &Path) -> ! {
             (slot + STEP + 10000 - now()).clamp(500, 3000) as u64,
         ));
     }
+}
+
+// The former async main never yielded. Test the exact boundary without ever parking
+// the suite forever on a 129th blocking client startup. No HTTP request is sent.
+#[test]
+fn collector_survives_cooperative_budget() {
+    use std::task::{Context, Waker};
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        #[cfg(not(debug_assertions))]
+        for _ in 0..128 {
+            drop(client().unwrap())
+        }
+        #[cfg(debug_assertions)]
+        for _ in 0..128 {
+            tokio::task::consume_budget().await;
+        }
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        tx.send(42).unwrap();
+        let mut f = std::pin::pin!(rx);
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(
+            f.as_mut().poll(&mut cx).is_pending(),
+            "ready startup signal should stall on the former main thread"
+        );
+        assert!(!tokio::task::coop::has_budget_remaining());
+        for _ in 0..160 {
+            bounded(Duration::from_secs(10), || {
+                assert!(tokio::runtime::Handle::try_current().is_err());
+                drop(client().unwrap());
+            })
+            .expect("independent collector stalled");
+        }
+        tokio::task::yield_now().await;
+        assert_eq!(f.await.unwrap(), 42);
+    });
 }

@@ -389,6 +389,7 @@ pub fn inspect(c: Option<&Client>, b: Option<&V>) -> Res<(V, V, V)> {
 }
 
 // Unsigned, view-only calls. The caller has no account, key, auth entry or user-provided XDR.
+const DEX: &str = "CALI2BYU2JE6WVRUFYTS6MSBNEHGJ35P4AVCZYF3B6QOE3QKOB2PLE6M";
 const EXTERNAL: &str = "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN";
 const RED: &str = "CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF";
 fn sym(s: &str) -> Res<S> {
@@ -396,8 +397,34 @@ fn sym(s: &str) -> Res<S> {
         s.as_bytes().to_vec().try_into().map_err(|_| "SYM")?,
     ))
 }
+// The three optional readers share one public RPC. Reserve monotonically spaced
+// start times without holding the lock across sleep or network I/O.
+fn pace_view() -> Res<()> {
+    use std::{
+        sync::Mutex,
+        time::{Duration, Instant},
+    };
+    static NEXT: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut next = NEXT.lock().map_err(|_| "PACE")?;
+    let now = Instant::now();
+    let start = next.unwrap_or(now).max(now);
+    *next = Some(start + Duration::from_millis(850));
+    drop(next);
+    std::thread::sleep(start.saturating_duration_since(Instant::now()));
+    Ok(())
+}
 fn view(c: &Client, id: &str, name: &str, args: Vec<S>) -> Res<(S, i64)> {
-    check(matches!(name, "lastprice" | "decimals" | "estimate_swap"))?;
+    check(matches!(
+        name,
+        "lastprice"
+            | "decimals"
+            | "estimate_swap"
+            | "assets"
+            | "base"
+            | "get_dy"
+            | "get_balances"
+            | "config"
+    ))?;
     let invocation = x::InvokeContractArgs {
         contract_address: addr(contract(id)?),
         function_name: name.as_bytes().to_vec().try_into().map_err(|_| "SYM")?,
@@ -419,6 +446,7 @@ fn view(c: &Client, id: &str, name: &str, args: Vec<S>) -> Res<(S, i64)> {
         signatures: Default::default(),
     });
     let payload = json!({"jsonrpc":"2.0","id":1,"method":"simulateTransaction","params":{"transaction":env.to_xdr_base64(limits()).map_err(|_|"ENC")?}});
+    pace_view()?;
     let r = fetch(c, RPC, &payload)?.0;
     let x = &r["result"];
     #[cfg(test)]
@@ -512,50 +540,321 @@ pub(crate) fn aqua_checks(c: &Client, slot: i64) -> Res<V> {
     Ok(checked)
 }
 
+fn field<'a>(v: &'a S, k: &str) -> Res<&'a S> {
+    let S::Map(Some(m)) = v else {
+        return Err("MAP");
+    };
+    let symbol = sym(k)?;
+    m.iter()
+        .find(|x| x.key == symbol)
+        .map(|x| &x.val)
+        .ok_or("FIELD")
+}
+fn stellar_asset(name: &str) -> Res<S> {
+    vector(vec![sym("Stellar")?, S::Address(addr(token(name)?))])
+}
 pub(crate) fn quotes(c: &Client, slot: i64) -> Res<V> {
     identity(c)?;
+    let usd = vector(vec![sym("Other")?, sym("USD")?])?;
+    let usdc = scan::name(&DATA["pairs"][0]["quote"]);
     let mut prices = vec![];
-    for (index, id) in [EXTERNAL, RED].into_iter().enumerate() {
+    for (id, provider, scale) in [
+        (EXTERNAL, "Reflector", 14),
+        (RED, "RedStone", 8),
+        (DEX, "Reflector DEX", 14),
+    ] {
         let Ok((places, seq)) = view(c, id, "decimals", vec![]) else {
             continue;
         };
-        let places = integer(&places)?;
-        if places != [14, 8][index] {
+        let Ok((base, _)) = view(c, id, "base", vec![]) else {
+            continue;
+        };
+        if integer(&places).ok() != Some(scale as u128)
+            || base
+                != if id == DEX {
+                    stellar_asset(&usdc)?
+                } else {
+                    usd.clone()
+                }
+        {
             continue;
         }
-        for (i, symbol) in ["XLM", "USDC"].into_iter().enumerate() {
-            if feed::now() - slot > 100000 {
+        let mut listed = None;
+        if id != EXTERNAL {
+            if let Ok((assets, _)) = view(c, id, "assets", vec![]) {
+                listed = Some(assets)
+            } else {
+                continue;
+            }
+        }
+        for asset in risk::catalog() {
+            if feed::now() - slot > 95000 {
                 break;
             }
-            let asset = if i == 0 {
-                "native".into()
-            } else {
-                scan::name(&DATA["pairs"][0]["quote"])
-            };
             let arg = if id == EXTERNAL {
+                let symbol = if asset == "native" {
+                    "XLM"
+                } else if asset == usdc {
+                    "USDC"
+                } else {
+                    continue;
+                };
                 vector(vec![sym("Other")?, sym(symbol)?])?
             } else {
-                vector(vec![sym("Stellar")?, S::Address(addr(token(&asset)?))])?
+                let arg = stellar_asset(&asset)?;
+                if !listed
+                    .as_ref()
+                    .and_then(|s| items(s).ok())
+                    .is_some_and(|v| v.contains(&arg))
+                {
+                    continue;
+                }
+                arg
             };
-            let Ok((S::Map(Some(map)), ledger)) = view(c, id, "lastprice", vec![arg]) else {
+            let Ok((m, ledger)) = view(c, id, "lastprice", vec![arg]) else {
                 continue;
             };
             if ledger < seq || ledger - seq > 20 {
                 continue;
             }
-            let get = |field: &str| -> Res<i64> {
-                let name = sym(field)?;
-                let item = map.iter().find(|x| x.key == name).ok_or("FIELD")?;
-                i64::try_from(integer(&item.val)?).map_err(|_| "PRICE")
+            let get = |k: &str| -> Res<i64> {
+                i64::try_from(integer(field(&m, k)?)?).map_err(|_| "PRICE")
             };
             let (Ok(raw), Ok(t)) = (get("price"), get("timestamp")) else {
                 continue;
             };
-            if raw <= 0 || t > 9999999999 {
+            if raw <= 0 || t <= 0 || t > 9999999999 {
                 continue;
             }
-            prices.push(json!({"asset":asset,"provider":(["Reflector","RedStone"][index]),"contract":id,"price":(d(raw)/d(10i64.pow(places as u32))).full(),"published_ms":t*1000,"at":feed::now(),"ledger":ledger}));
+            prices.push(json!({"asset":asset,"provider":provider,"contract":id,"unit":if id==DEX{"USDC"}else{"USD"},"price":(d(raw)/d(10i64.pow(scale))).full(),"published_ms":t*1000,"at":feed::now(),"ledger":ledger}));
         }
     }
     Ok(json!(prices))
+}
+
+pub(crate) const CURVE_FACTORY: &str = "CC2DWZ5RDSC5BZKEDQ5BABNUATX5EFJ4GCOENDXULEDVBHH2OKXFKYS5";
+const COINS: [(&str, &str); 5] = [
+    (
+        "USDC",
+        "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+    ),
+    (
+        "USDT0",
+        "CBSJZEIO5C7KC2SF3MKSNXXJSW5G3VTNBX4ATMKUI3B2MR4JKM4R26YF",
+    ),
+    (
+        "PYUSD",
+        "CCCRWH6Q3FNP3I2I57BDLM5AFAT7O6OF6GKQOC6SSJNDAVRZ57SPHGU2",
+    ),
+    (
+        "EURC",
+        "CDTKPWPLOURQA2SGTKTUQOWRCBZEORB4BWBOMJ3D3ZTQQSGE5F6JBQLV",
+    ),
+    (
+        "EURQ",
+        "CAA56M3OKR2IHHJB4ZAUPAJDYOGFXSVYN6NFJGN7PJN4NUMRKSDFABYI",
+    ),
+];
+const CURVE: [(&str, &[usize]); 4] = [
+    (
+        "CDBO7EYIJEORR5OFQ6S7CD53GLJXSQIKKABDIXDPGYRCINOXDHK35NJQ",
+        &[1, 0],
+    ),
+    (
+        "CCCIPCJDDIGV7HAVUNAWHOLD3LGJ7N6OLS5RMGQXJFT2QBDNHMF2DKNI",
+        &[0, 1, 2],
+    ),
+    (
+        "CD3P4C5ALF5PCM4H26KQNDOF6OMVV4K4YKIKCHUW6J24KVWSN7ERV3GK",
+        &[1, 0],
+    ),
+    (
+        "CDGKGEF2XOJ7X7K4NL7N3WIMN72NRCZIL2G3T65EILX6MX44CR6VUOLG",
+        &[3, 4],
+    ),
+];
+fn curve_config(config: &S, indices: &[usize]) -> Res<()> {
+    check(address(field(config, "factory")?)? == CURVE_FACTORY)?;
+    let ids = items(field(config, "tokens")?)?;
+    let places = items(field(config, "coin_decimals")?)?;
+    check(ids.len() == indices.len() && places.len() == ids.len())?;
+    for (j, i) in indices.iter().enumerate() {
+        check(address(&ids[j])? == COINS[*i].1 && integer(&places[j])? == 7)?;
+    }
+    Ok(())
+}
+fn curve_read(c: &Client, id: &str, indices: &[usize], slot: i64) -> Res<V> {
+    let (config, first) = view(c, id, "config", vec![])?;
+    curve_config(&config, indices)?;
+    let (balances, seq) = view(c, id, "get_balances", vec![])?;
+    check(seq >= first && seq - first <= 8)?;
+    let stored = items(&balances)?;
+    check(stored.len() == indices.len())?;
+    let mut coins = vec![];
+    let units = |v: &S| -> Res<D> {
+        let n = i64::try_from(integer(v)?).map_err(|_| "BOUNDS")?;
+        check(n > 0)?;
+        Ok(d(n) / d(10000000))
+    };
+    for (j, &i) in indices.iter().enumerate() {
+        coins.push(
+            json!({"symbol":COINS[i].0,"token":COINS[i].1,"reserve":units(&stored[j])?.fixed()}),
+        );
+    }
+    let mut quotes = vec![];
+    let mut last = seq;
+    for (i, &a) in indices.iter().enumerate() {
+        for (j, &b) in indices.iter().enumerate() {
+            if i == j {
+                continue;
+            }
+            for n in [1, 100] {
+                if feed::now() - slot > 100000 {
+                    break;
+                }
+                let Ok((result, l)) = view(
+                    c,
+                    id,
+                    "get_dy",
+                    vec![
+                        S::U32(i as u32),
+                        S::U32(j as u32),
+                        S::I128(x::Int128Parts {
+                            hi: 0,
+                            lo: n * 10000000,
+                        }),
+                    ],
+                ) else {
+                    continue;
+                };
+                let Ok(out) = units(&result) else { continue };
+                if l < last || l - first > 12 || out >= units(&stored[j])? {
+                    continue;
+                }
+                last = l;
+                quotes.push(json!({"from":COINS[a].0,"to":COINS[b].0,"input":n,"output":out.fixed(),"ledger":l}));
+            }
+        }
+    }
+    check(!quotes.is_empty())?;
+    Ok(
+        json!({"contract":id,"factory":CURVE_FACTORY,"config_ledger":first,"balance_ledger":seq,"ledger":last,"at":feed::now(),"coins":coins,"quotes":quotes}),
+    )
+}
+pub(crate) fn curve(c: &Client, slot: i64) -> Res<V> {
+    identity(c)?;
+    check(token(&scan::name(&DATA["pairs"][0]["quote"]))?.to_string() == COINS[0].1)?;
+    let mut rows = vec![];
+    for (id, indices) in CURVE {
+        if feed::now() - slot > 90000 {
+            break;
+        }
+        if let Ok(r) = curve_read(c, id, indices, slot) {
+            rows.push(r)
+        }
+    }
+    Ok(json!(rows))
+}
+pub(crate) fn curve_review(extra: &V, slot: i64, src: &V) -> V {
+    let matched = extra["curve"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| {
+            let Some((_, ids)) = CURVE.iter().find(|(id, _)| p["contract"] == *id) else {
+                return false;
+            };
+            p["factory"] == CURVE_FACTORY
+                && routes::timely(p, slot, src)
+                && p["config_ledger"].as_i64().is_some_and(|first| {
+                    let Some(balance) = p["balance_ledger"].as_i64() else {
+                        return false;
+                    };
+                    let Some(last) = p["ledger"].as_i64() else {
+                        return false;
+                    };
+                    first > 0
+                        && balance >= first
+                        && balance - first <= 8
+                        && last >= balance
+                        && last - first <= 12
+                        && p["quotes"].as_array().is_some_and(|quotes| {
+                            !quotes.is_empty()
+                                && quotes.iter().all(|q| {
+                                    q["ledger"]
+                                        .as_i64()
+                                        .is_some_and(|l| (balance..=last).contains(&l))
+                                        && matches!(q["input"].as_u64(), Some(1 | 100))
+                                        && q["from"] != q["to"]
+                                        && ["from", "to"]
+                                            .iter()
+                                            .all(|side| ids.iter().any(|&i| q[*side] == COINS[i].0))
+                                        && amount(
+                                            &q["output"],
+                                            dec("0.0000001"),
+                                            dec("922337203685.4775807"),
+                                        )
+                                        .is_ok()
+                                })
+                        })
+                })
+                && p["coins"].as_array().is_some_and(|cs| {
+                    cs.len() == ids.len()
+                        && cs.iter().zip(ids.iter()).all(|(c, &i)| {
+                            c["token"] == COINS[i].1
+                                && c["symbol"] == COINS[i].0
+                                && amount(
+                                    &c["reserve"],
+                                    dec("0.0000001"),
+                                    dec("922337203685.4775807"),
+                                )
+                                .is_ok()
+                        })
+                })
+        })
+        .collect::<Vec<_>>();
+    json!({"mode":"MAINNET_REFERENCE_ONLY","method":"get_dy","tracked":CURVE.len(),"pools":matched,"execution_authorized":false})
+}
+#[test]
+fn reject_unmatched_curve_observations() {
+    let t = feed::now() / STEP * STEP;
+    let src = json!({"observed_ms":t,"freshness":{"observed_ledgers":[100]}});
+    let (id, ids) = CURVE[0];
+    let coins = ids
+        .iter()
+        .map(|&i| json!({"token":COINS[i].1,"symbol":COINS[i].0,"reserve":"2"}))
+        .collect::<Vec<_>>();
+    let data = json!({"curve":[{"factory":CURVE_FACTORY,"contract":id,"coins":coins,"at":t,
+          "config_ledger":99,"balance_ledger":100,"ledger":101,"quotes":[{"from":COINS[1].0,"to":COINS[0].0,"input":1,"output":"0.99","ledger":101}]}]});
+    let count = |v: &V| arr(&curve_review(v, t, &src)["pools"]).len();
+    assert_eq!(count(&data), 1);
+    for path in [
+        "/curve/0/coins/0/token",
+        "/curve/0/contract",
+        "/curve/0/factory",
+        "/curve/0/quotes/0/output",
+        "/curve/0/quotes/0/ledger",
+    ] {
+        let mut v = data.clone();
+        *v.pointer_mut(path).unwrap() = V::Null;
+        assert_eq!(count(&v), 0);
+    }
+    let mut old = data;
+    old["curve"][0]["at"] = (t - STEP).into();
+    assert_eq!(count(&old), 0);
+}
+#[test]
+#[ignore = "opt-in public view verification"]
+fn stable_references() {
+    let c = client().unwrap();
+    let data = curve(&c, feed::now()).unwrap();
+    for r in arr(&data) {
+        eprintln!("{} {} quotes", r["contract"], arr(&r["quotes"]).len());
+    }
+    assert!(arr(&data).iter().any(|r| arr(&r["quotes"]).len() >= 4));
+    let feeds = quotes(&c, feed::now()).unwrap();
+    for f in arr(&feeds) {
+        eprintln!("{} {} {}", f["provider"], f["asset"], f["unit"]);
+    }
+    assert!(arr(&feeds).iter().any(|r| r["provider"] == "Reflector DEX"));
 }

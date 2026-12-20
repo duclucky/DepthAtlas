@@ -21,7 +21,7 @@ function launchBrief(x){
   line(y-39,'Buy / sell    '+r.buy_bps+' / '+r.sell_bps+' bps    /    Max trade    '+usd(r.max_trade_usdc)+' USDC');
   line(y-58,r.issue_tokens+' '+p.code+'    +    '+r.counter_units+' '+r.counter+'    /    Idle '+usd(r.idle_usdc)+' USDC',10);
   line(y-77,'Price loss tests    '+r.stress.map(s=>s.depeg_pct+'% '+(s.pass?'pass':'fail')).join('   '),10);
-  if(r.passed_samples!=null)line(y-96,'Bridge passed '+r.passed_samples+' of '+x.samples+' observed hourly points ('+x.requested_samples+' requested).',10);
+  if(r.passed_samples!=null)line(y-96,'Bridge passed '+r.passed_samples+' of '+x.samples+' hourly points ('+x.reconstructed_samples+' reconstructed, '+x.requested_samples+' requested).',10);
  });
  line(146,'Each design uses the budget independently. Both sides count toward capital.',10);
  line(129,'Balanced hypothetical pools. Only the XLM bridge uses market history. No live Curve quote.',10);

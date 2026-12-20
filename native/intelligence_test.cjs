@@ -64,7 +64,7 @@ const read=async path=>(await fetch(base+path)).text();
   await run('compare()');assert.equal(run('report.windows.length'),12);
   console.log('PASS hosted failure, labeled archive and 12 replay windows');
   unavailable=false;
-  for(const invalid of [{model:'unknown'},{supply:'Infinity'},{target_bps:'0'},{code:'XLM'},{dataset:'history'},{hours:168},{depeg_pct:2},{execute:true}]){
+  for(const invalid of [{model:'unknown'},{supply:'Infinity'},{target_bps:'0'},{code:'XLM'},{dataset:'history'},{hours:168},{depeg_pct:2},{execute:true},{include_recovery:true},{include_recovery:'true'}]){
    const r=await fetch(base+'/api/scanner',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...latest.params,...invalid})});
    assert.equal(r.status,400,JSON.stringify(invalid));
   }
@@ -80,5 +80,22 @@ const read=async path=>(await fetch(base+path)).text();
   }
   assert.equal(run('report.eligible_hours+report.missed_hours'),run('report.requested_hours'));
   console.log('PASS observed and missing replay counts');
+  if(run('canRecover')){
+   get('period').value='72';get('recovery').value='include';
+   await run('compare()');
+   assert.equal(run('report?.replay'),'RETROSPECTIVE',get('metrics').textContent);
+   const recovered=run('report');
+   const frames=recovered.anchors.slice(recovered.warmup_hours);
+   const affected=frames.slice(1).filter((f,i)=>f&&frames[i]&&(f.retrospective||frames[i].retrospective));
+   assert.equal(recovered.recovery.reconstructed_hours,affected.length);
+   assert.equal(recovered.eligible_hours+recovered.missed_hours,72);
+   assert(!frames.at(-1).retrospective);
+   get('l-hours').value='72';get('l-recovery').value='include';
+   await launch();
+   assert.equal(latest.params.include_recovery,true,get('l-note').textContent);
+   assert.equal(latest.reconstructed_samples,frames.filter(f=>f?.retrospective).length);
+   assert(latest.bridge_evidence.every(f=>!f.retrospective||f.retrieved_ms>f.observed_ms));
+   console.log('PASS optional reconstruction',affected.length,'of 72 comparisons,',latest.reconstructed_samples,'launch samples');
+  }
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

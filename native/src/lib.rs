@@ -10,6 +10,7 @@ pub mod intel;
 pub mod launch;
 pub mod math;
 pub mod planner;
+pub mod recovery;
 pub mod risk;
 pub mod routes;
 pub mod scan;

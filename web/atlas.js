@@ -316,6 +316,29 @@ function shortAsset(id){
  const [code,issuer]=id.split(':');
  return asset({code,issuer});
 }
+function curvePanel(root,v){
+ const box=add(root,'section');box.id='curve';
+ add(box,'div','CURVE  /  STABLESWAP','kicker');
+ add(box,'h3','What can stablecoin pools quote?');
+ if(!v?.pools?.length){
+  add(box,'p',archived?'The fixed archive has no Curve observations.':'No matching Curve observation for this recording.');return;
+ }
+ add(box,'p',v.pools.length+' of '+v.tracked+' tracked pools returned contract quotes. Each read uses 1 or 100 units of the source token. These markets sit outside the nine-pair allocation.');
+ add(box,'p','Amounts come from unsigned get_dy simulations. Missing quotes may reflect an imbalanced pool or unavailable data. Each direction is sampled separately. No exchange or execution guarantee.','hint');
+ for(const p of v.pools){
+  const card=add(box,'details',null,'route-card');
+  const pair=p.coins.map(c=>c.symbol).join(' / ');
+  add(card,'summary',pair+' · '+p.contract.slice(0,6)+'…'+p.contract.slice(-5)+' · '+p.quotes.length+' quotes');
+  const link=add(card,'a','Inspect contract ↗');link.href='https://stellar.expert/explorer/public/contract/'+p.contract;link.target='_blank';link.rel='noopener noreferrer';
+  add(card,'p','Balance ledger '+p.balance_ledger+' · '+time(p.at)+' · '+p.coins.map(c=>c.reserve+' '+c.symbol).join(' + '));
+  const heads=['Source','Input','Destination','Output','Ledger'];
+  tableRow(card,heads);
+  for(const a of p.coins)for(const b of p.coins)if(a!==b)for(const size of [1,100]){
+   const q=p.quotes.find(x=>x.from===a.symbol&&x.to===b.symbol&&x.input===size);
+   tableRow(card,heads,[a.symbol,size,b.symbol,q?.output??'Unavailable',q?.ledger??'—']);
+  }
+ }
+}
 function intelligence(){
  const root=$('paths'),v=scan.venue_review,p=v.paths,risk=v.risk;
  root.replaceChildren();
@@ -349,22 +372,27 @@ function intelligence(){
  }
  add(root,'div',null,'route-card').id='route-card';
  root.querySelector('button')?.click();
+ curvePanel(root,v.curve);
  add(root,'div','ASSET RISK  /  USD','kicker');
  add(root,'h3','Can the pool price be cross-checked?');
- add(root,'p',risk.assets.filter(a=>a.state==='AGREED').length+' / '+risk.assets.length+' assets have two accepted prices. '+(risk.as_of_ms?'Checked '+time(risk.as_of_ms)+'.':'Archive has no paired oracle observations.'));
+ add(root,'p',risk.assets.filter(a=>a.state==='AGREED').length+' / '+risk.assets.length+' assets have two accepted USD prices. '+(risk.as_of_ms?'Checked '+time(risk.as_of_ms)+'.':'Archive has no paired oracle observations.'));
  for(const [id,g] of Object.entries(risk.market_deviations)){
-  add(root,'p',label(market(id))+' · pool vs oracle gap '+g.gap_bps+' bps'+(g.alert?' · Review price':''),g.alert?'miss':'pass');
+  add(root,'p',label(market(id))+' · pool vs feed gap '+g.gap_bps+' bps'+([g.base_source,g.quote_source].includes('SINGLE_DEX_FEED')?' · single DEX feed involved':' · dual USD feeds')+(g.alert?' · Review price':''),g.alert?'miss':'pass');
  }
- add(root,'p','We require Reflector within 15 minutes and RedStone within 60 minutes, with prices within 1% of their mean. These are screening thresholds. Missing prices stay unknown. Issuer permissions indicate capabilities, not actions.','hint');
+ add(root,'p','We require Reflector within 15 minutes and RedStone within 60 minutes, with prices within 1% of their mean. Reflector DEX is a single USDC reference. An SDEX midpoint uses the best bid and ask, with a separate price anchor. Neither counts as two independent USD oracles. Spreads above 5% are flagged. Issuer permissions indicate capabilities, not actions.','hint');
  const grid=add(root,'div',null,'asset-grid');
  for(const a of risk.assets){
   const c=add(grid,'details'),f=a.issuer_controls?.flags;
-  const title=shortAsset(a.asset)+' · '+(a.price_usd?'$'+Number(a.price_usd).toPrecision(6):a.state==='DIVERGENT'?'Price disagreement':'No consensus');
+  const title=shortAsset(a.asset)+' · '+(a.price_usd?'$'+Number(a.price_usd).toPrecision(6):a.state==='DIVERGENT'?'Price disagreement':a.reference_usd?'DEX feed · $'+Number(a.reference_usd).toPrecision(5):a.book_reference?'Book only':'No reference');
   add(c,'summary',title+(a.depeg_alert?' · Review peg':''));
   add(c,'p',a.asset,'hint');
   if(a.peg_gap_bps!=null)add(c,'p','USD peg gap '+a.peg_gap_bps+' bps'+(a.depeg_alert?' · Review peg':''),a.depeg_alert?'miss':'pass');
   if(a.spread_bps!=null)add(c,'small','Oracle spread '+a.spread_bps+' bps');
-  for(const d of a.feeds)add(c,'p',d.provider+' · $'+d.price+' · '+time(d.published_ms)+' · '+(d.accepted?'accepted':'excluded')+' · ledger '+d.ledger);
+  if(a.book_reference){
+   const b=a.book_reference;
+   add(c,'p','SDEX midpoint ≈ $'+Number(b.usd).toPrecision(6)+' via '+shortAsset(b.via)+' · '+b.spread_bps+' bps spread · ledger '+b.ledger+(b.wide?' · Wide spread':''),b.wide?'miss':'hint');
+  }
+  for(const d of a.feeds)add(c,'p',d.provider+' · '+d.price+' '+(d.unit||'USD')+' · '+time(d.published_ms)+' · '+(d.accepted?'accepted':'excluded')+' · ledger '+d.ledger);
   if(f){
    for(const [k,name] of [['auth_required','Approval required'],['auth_revocable','Revocable'],['auth_clawback_enabled','Clawback enabled'],['auth_immutable','Immutable']])
     add(c,'div',name+' · '+(f[k]===true?'Yes':f[k]===false?'No':'Unknown'));
@@ -372,10 +400,11 @@ function intelligence(){
   }else add(c,'p',a.asset==='native'?'Native asset · no issuer':'Issuer controls unavailable');
  }
 }
-let launchSeq=0;
+let launchSeq=0,canRecover=false;
 function resetLaunch(){
  launchSeq++;$('l-output').replaceChildren();$('l-note').textContent='';
  $('l-run').disabled=!scan||dirty;
+ $('bridge-policy').hidden=$('recovery').hidden=$('recovery-note').hidden=archived||!canRecover;
  $('l-hours').disabled=archived;
  $('l-hours').parentElement.hidden=archived;
 }
@@ -393,7 +422,7 @@ function showLaunch(x){
   const c=add(root,'details'),short=r.shortfall_usdc;
   add(c,'summary',(r.ready?'Pass':short==null?'Outside supply or model limits':'Short by '+amount(short)+' USDC')+' · Inspect reserves and shocks');
   add(c,'p',r.issue_tokens+' '+p.code+' + '+r.counter_units+' '+r.counter+' · '+amount(r.capital_usdc)+' USDC total · '+amount(r.idle_usdc)+' idle');
-  if(r.passed_samples!=null)add(c,'p','XLM bridge passed '+r.passed_samples+' / '+x.samples+' observed hourly snapshots ('+x.requested_samples+' requested). Each sample resets the hypothetical pool.');
+  if(r.passed_samples!=null)add(c,'p','XLM bridge passed '+r.passed_samples+' / '+x.samples+' hourly snapshots ('+x.reconstructed_samples+' reconstructed, '+x.requested_samples+' requested). Each sample resets the hypothetical pool.');
   for(const s of r.stress)add(c,'div',s.depeg_pct+'% price loss · '+s.buy_bps+' / '+s.sell_bps+' bps · '+(s.pass?'Pass':'Fail'),s.pass?'pass':'miss');
  }
  add(root,'p','¹ USDC. Both minima include the withdrawal. Costs and maximum trade use your price loss and available capital. Whole-USDC search up to 1B in capital and 10M per trade. Green marks a two-way pass at the latest snapshot.','hint');
@@ -409,6 +438,7 @@ $('launch-form').onsubmit=async e=>{
  const seq=launchSeq,val=k=>$('l-'+k).value;
  if(val('code').toUpperCase()==='XLM'){$('l-note').textContent='Choose an issued asset code other than XLM.';return;}
  const p={model:'issuer-v1',dataset:config.dataset,hours:archived?12:Number(val('hours')),code:val('code'),supply:val('supply'),price_usdc:val('price'),budget_usdc:Number(val('budget')),trade_usdc:val('trade'),target_bps:val('target'),withdrawal_pct:val('exit'),depeg_pct:Number(val('shock'))};
+ if(!archived&&canRecover&&val('recovery')==='include')p.include_recovery=true;
  $('l-run').disabled=true;$('l-note').textContent='Testing both directions…';
  try{
   const x=await request('/api/scanner',p);
@@ -448,7 +478,7 @@ function clearResults(){
  $('test').disabled=true;
 }
 function lock(on){
- busy=on;for(const el of [...$('controls').elements,$('refresh'),$('fallback'),$('period')])el.disabled=on;
+ busy=on;for(const el of [...$('controls').elements,$('refresh'),$('fallback'),$('period'),$('recovery')])el.disabled=on;
  $('all').disabled=$('save-plan').disabled=on;settings();
  $('test').disabled=on||!scan||dirty;
 }
@@ -458,7 +488,7 @@ async function run(auto=false,first=false){
  $('message').textContent='Recalculating selected markets…';$('state').className='';
  try{
   if(!archived){
-   const status=await request('/api/status');hosted=status.hosted_history;
+   const status=await request('/api/status');hosted=status.hosted_history;canRecover=status.historical_recovery===true;
    if(!hosted)archived=true;
   }
   config={dataset:archived?'bundle':'history',budget_usdc:$('budget').value,trade_usdc:$('trade').value,
@@ -478,7 +508,7 @@ async function run(auto=false,first=false){
   else if(here.hash.startsWith('#issuer='))here.hash='';
   history.replaceState(null,'',here);
   render();
-  if(['#treasury','#paths','#launch'].includes(location.hash)&&!auto)$(location.hash.slice(1)).scrollIntoView();
+  if(['#treasury','#paths','#launch','#curve'].includes(location.hash)&&!auto)$(location.hash.slice(1)).scrollIntoView();
   $('state').textContent=(archived?'Archived example':'Stellar Mainnet · recorded')+' · '+time(scan.frame.observed_ms);
   $('state').className=archived?'':'ok';$('message').textContent='';
   $('fallback').hidden=archived;$('period').hidden=archived;
@@ -500,12 +530,15 @@ async function compare(){
  lock(true);report=null;$('export').hidden=true;
  const m=$('metrics');m.replaceChildren();m.textContent='Checking hourly ledgers and replaying allocations…';
  try{
-  const d=await request('/api/performance',{...config,observed_ms:scan.frame.observed_ms,exit_pct:plan.exit_pct,hours:archived?12:Number($('period').value)});
+  const recover=!archived&&canRecover&&$('recovery').value==='include';
+  const d=await request('/api/performance',{...config,...(recover?{include_recovery:true}:{}),observed_ms:scan.frame.observed_ms,exit_pct:plan.exit_pct,hours:archived?12:Number($('period').value)});
   if(d.frame.observed_ms!==scan.frame.observed_ms||d.scope!=='NATIVE_ONLY'||d.params.asset_id!==config.asset_id||d.pairs.join()!==scan.pairs.join())throw Error('Refresh to align snapshots.');
   const n=d.windows.length;m.replaceChildren();
   const desired=archived?12:Number($('period').value);
-  add(m,'h3',(archived?'Archived example':'Recorded Mainnet')+' · '+n+' of '+desired+' hourly comparisons');
+  if(recover&&!d.recovery)throw Error('Recovered history unavailable.');
+  add(m,'h3',(archived?'Archived example':recover?'Retrospective Mainnet':'Recorded Mainnet')+' · '+n+' of '+desired+' hourly comparisons');
   add(m,'p',(focus?asset(focus.asset):'All markets')+' · '+d.pairs.length+' markets · Budget '+money(config.budget_usdc)+' USDC · Trade '+money(config.trade_usdc)+' USDC · '+percent(config.target_bps)+' limit · '+plan.exit_pct+'% exit · '+config.objective);
+  if(d.recovery)add(m,'p',d.recovery.reconstructed_hours+' comparisons use at least one reconstructed endpoint. Evidence retrieved '+time(d.recovery.retrieved_ms)+'. Volume-weighted comparisons skip reconstructed decisions.','hint');
   if(n<desired)add(m,'p','Incomplete history. '+(desired-n)+' intervals lack eligible endpoints. Counts below cover available hours only.','miss');
   if(!n&&!archived&&desired<168){
    const h=desired===24?72:168;
@@ -532,6 +565,7 @@ $('plan-json').onclick=()=>{if(scan&&!dirty)download(JSON.stringify(scan,null,2)
 $('test').onclick=compare;
 $('refresh').onclick=()=>{archived=false;run(review);};
 $('fallback').onclick=()=>{archived=true;run(review);};
+$('recovery').onchange=()=>{if(scan)compare();};
 $('period').onchange=()=>{if(scan)compare();};
 $('controls').oninput=e=>{dirty=true;if(e.target.id==='issuer')$('priority').value='';settings();clearResults();$('message').textContent='Run the scenario to apply your changes.';};
 $('controls').onsubmit=e=>{e.preventDefault();run(review);};
