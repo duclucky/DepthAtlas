@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DepthAtlas · A treasury decision in 90 seconds</title>
+<link rel="stylesheet" href="/decision.css"><script defer src="/decision.js"></script>
+</head>
+<body>
+<header><nav><a class="brand" href="/atlas"><svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 4h12a16 16 0 0 1 0 32H5V4ZM11 10h6a10 10 0 0 1 0 20h-6V10ZM17 16a4 4 0 0 1 0 8Z"/></svg>DepthAtlas</a><span>Mainnet recording · Read only</span><a href="/atlas#plan">Open planner ↗</a></nav></header>
+<main>
+<div class="crumb">STELLAR &nbsp; / &nbsp; TREASURY REVIEW &nbsp; · &nbsp; 90 SEC</div>
+<h1>Would you fund these pools?</h1>
+<p class="lead">Half of the native liquidity leaves. A 100 USDC trade must stay within 1% in both directions. Your budget is 100,000 USDC.</p>
+<p id="loading" role="status">Reading the frozen Rust report…</p>
+<div id="app" hidden>
+<div class="steps" role="group" aria-label="Review steps">
+<button>01 &nbsp; Vote</button><button>02 &nbsp; Demand</button><button>03 &nbsp; Duration</button><button>04 &nbsp; Verify</button>
+</div>
+<div id="stage" tabindex="-1">
+<section>
+<div class="eyebrow">01 &nbsp; / &nbsp; REACH</div>
+<h2>Three more markets qualify.</h2>
+<p>The capital plan targets the lowest restoration costs. Compare the nine independent two-way quotes, then choose what you would do.</p>
+<div id="matrix"></div>
+<div class="legend"><span>Already passing</span><span>Restored</span><span>Outside limit</span></div>
+</section>
+<aside>
+<div class="eyebrow">YOUR CALL</div><h2 id="amount"></h2>
+<p id="reserve"></p>
+<div class="choices"><button data-vote="FUND">Fund the plan</button><button data-vote="DEFER">Check demand</button><button data-vote="WITHHOLD">Keep the reserve</button></div>
+</aside>
+</div>
+<div class="bottom"><span id="asof"></span><button id="next">Review demand →</button></div>
+</div>
+<footer>Independent simulated trades · No wallet, signing or submission <a href="/demo#play">Earlier native stress tour ↗</a></footer>
+</main>
+<template id="layout"><section></section><aside></aside></template>
+</body></html>

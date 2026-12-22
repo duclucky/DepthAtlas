@@ -7,6 +7,8 @@ use crate::{
     *,
 };
 use serde_json::{Value as V, json};
+#[path = "receipt.rs"]
+pub mod receipt;
 #[path = "route_replay.rs"]
 mod route_replay;
 #[path = "treasury.rs"]
@@ -22,6 +24,7 @@ const METHODS: [&str; 7] = [
     "unfunded",
 ];
 
+#[derive(Clone)]
 struct Policy<'a> {
     args: Args,
     exit: i64,
@@ -185,6 +188,9 @@ impl<'a> Decision<'a> {
     fn new(data: &V, t: usize, p: &'a Policy<'a>) -> Self {
         let g = Grid::new(&data["frames"][t], p.args);
         let signal = signals(data, t, &g);
+        Self::from_signals(g, signal, p)
+    }
+    fn from_signals(g: Grid, signal: [Signal; 9], p: &'a Policy<'a>) -> Self {
         let mut z = Self {
             g,
             policy: p,
@@ -768,7 +774,7 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
  "replay":if p["dataset"]=="history"{"RECORDED"}else{"ARCHIVED"}});
     if let Some(h) = p["route_horizon"].as_u64() {
         body["scope"] = "MULTI_VENUE".into();
-        body["route_replay"] = route_replay::run(data, policy, h as usize, venues::historical);
+        body["route_replay"] = route_replay::cached(data, policy, h as usize, p);
     } else if replay {
         body["warmup_hours"] = warmup.into();
         body["summary"] = summary(&windows, n);
@@ -802,6 +808,7 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
         );
         body["proposal"] = treasury_report::report(&body["plan"], &body["venue_review"], policy);
         body["treasury"] = treasury(data, last, policy, &body["plan"], &body["venue_review"]);
+        body["build"] = BUILD.into();
         body["rows"] = json!(ALL.map(|i| {
             let k = KEYS[i];
             let m = &frames[last]["markets"][k];

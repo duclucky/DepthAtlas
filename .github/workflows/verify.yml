@@ -26,6 +26,7 @@ jobs:
         run: |
           node --test tests/mainnet_web.cjs
           node submission/Full-Orbit/evidence/check.cjs
+          native/target/release/depthatlas --verify-decision > "$RUNNER_TEMP/verified-case.json"
       - name: Exercise the shipped offline app
         run: |
           set -euo pipefail
@@ -36,3 +37,4 @@ jobs:
           node native/intelligence_test.cjs
           node native/workspace_test.cjs
           node native/tour_test.cjs
+          node native/decision_test.cjs

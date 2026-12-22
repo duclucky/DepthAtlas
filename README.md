@@ -2,9 +2,21 @@
 
 **Which Stellar pools should receive liquidity first?** DepthAtlas helps token issuers, protocol teams and treasury reviewers test how many markets a limited budget can bring below a trading cost threshold.
 
-[Open DepthAtlas](https://depthatlas.xyz/) · [90-second guided demo](https://depthatlas.xyz/demo#play) · [Paths and asset risk](https://depthatlas.xyz/atlas#paths) · [Issuer launch lab](https://depthatlas.xyz/atlas#launch) · [Compare strategies](https://depthatlas.xyz/performance) · [Two-page brief](submission/Full-Orbit/DepthAtlas-Judge-Brief.pdf) · [Watch the recorded walkthrough (2:05)](https://github.com/duclucky/DepthAtlas/raw/refs/heads/main/submission/Full-Orbit/DepthAtlas-2026-12-21.mp4) · [English subtitles](submission/Full-Orbit/DepthAtlas-2026-12-21.en.srt)
+[Review a treasury decision in 90 seconds](https://depthatlas.xyz/decision) · [Current Mainnet planner](https://depthatlas.xyz/) · [Submitted walkthrough](https://youtu.be/c-vaCk8wiBU) · [Earlier guided tour](https://depthatlas.xyz/demo#play) · [Paths and asset risk](https://depthatlas.xyz/atlas#paths) · [Issuer launch lab](https://depthatlas.xyz/atlas#launch) · [Compare strategies](https://depthatlas.xyz/performance) · [Two-page brief](submission/Full-Orbit/DepthAtlas-Judge-Brief.pdf) · [Earlier recorded walkthrough (2:05)](https://github.com/duclucky/DepthAtlas/raw/refs/heads/main/submission/Full-Orbit/DepthAtlas-2026-12-21.mp4) · [English subtitles](submission/Full-Orbit/DepthAtlas-2026-12-21.en.srt)
 
 ![DepthAtlas showing nine Stellar markets and their exposure to a simulated liquidity withdrawal](submission/Full-Orbit/application/Video-cover.png)
+
+## Should the issuer fund three more markets?
+
+At 21 December 2026 23:45 UTC, the model moves from five passing pairs to eight with 85,555.56 USDC. Those three markets add only 0.0147 percentage points of observed activity. **Withhold** is the review outcome. The hosted planner compares four policies and no funding on one recording. The JSON includes the decision reason, funding alternatives, headroom, expiry and evidence fingerprint.
+
+[Recompute the case and inspect the 24-hour loss](submission/Full-Orbit/Decision.md). With locked dependencies already downloaded, verify offline in one command.
+
+```sh
+cargo run --offline --release --locked --manifest-path native/Cargo.toml -- --verify-decision
+```
+
+The original paths, reoptimized quotes, removal of external venues and matched-spend buffer tests answer different questions. The experimental buffer ties a simple alternative on the fixed case. It remains a comparison. The submitted video and earlier PDFs predate this case.
 
 ## When is zero funding a useful answer?
 
@@ -30,7 +42,7 @@ Open [Route funding](https://depthatlas.xyz/atlas#capital-network) and choose **
 
 Each run checks 12 hourly end slots aligned to the current recording. A match needs the exact earlier and later native frames, nine validated order books and both matching context files. Individual external venues can still be missing and are screened at each endpoint. Missing periods are shown explicitly. The first valid 24-hour comparison requires at least 24 hours of new history. Restored reserves never recreate a missing book. The local archive has no matched route series.
 
-At entry Rust selects the route plan, native policy, equal split, buffered native plan and zero budget. It carries those deposits forward at the later reserve ratio, applies the same native withdrawal and reprices all five on the same later graph. Retained coverage counts initially passing pairs still inside the limit. **Same best** also requires matching assets, venue descriptions and splits in both directions. A better competing quote can change the winner even when the original path survives. Windows can overlap. Download JSON to inspect entry and exit IDs, funding, individual legs and costs.
+At entry Rust selects the route plan, native policy, equal split, buffered native plan and zero budget. It also tests thin-margin and flat buffers. It carries deposits forward at the later reserve ratio, applies the same native withdrawal and reprices all seven on the same later graph. Retained coverage counts initially passing pairs still inside the limit. **Same best** also requires matching assets, venue descriptions and splits in both directions. A better competing quote can change the winner even when the original path survives. Windows can overlap. Download JSON to inspect entry and exit IDs, funding, individual legs and costs.
 
 The read-only request uses the scanner parameters with `allocator=v2`, `dataset=history`, `hours=72`, the matching `observed_ms` and one `route_horizon` of 1, 6 or 24 at `POST /api/performance`. The larger input window provides lookback. The report uses only the 12 requested endpoints. Combining this option with retrospective reconstruction is rejected.
 
@@ -54,7 +66,7 @@ From the repository root, one command starts the local app.
 cargo run --release --locked --manifest-path native/Cargo.toml
 ```
 
-Open [the local guided demo](http://127.0.0.1:8788/demo#play), [allocation map](http://127.0.0.1:8788/atlas) or [research workspace](http://127.0.0.1:8788/workspace#decisions). Stop the server with Ctrl+C. If port 8788 is busy, append `-- --port 8792` and adjust the URL.
+Open [the local treasury case](http://127.0.0.1:8788/decision), [the earlier guided demo](http://127.0.0.1:8788/demo#play), [allocation map](http://127.0.0.1:8788/atlas) or [research workspace](http://127.0.0.1:8788/workspace#decisions). Stop the server with Ctrl+C. If port 8788 is busy, append `-- --port 8792` and adjust the URL.
 
 The first build downloads the locked crates. After that, Cargo can use `--offline` with a populated cache. The binary embeds the web UI and recorded Mainnet examples. No environment variables, API keys, database setup, Node.js, Python, wallet or account are required to run the demo.
 
@@ -253,3 +265,7 @@ The optional `node native/atlas_test.cjs 8788` browser suite requires Puppeteer 
 | [submission/Full-Orbit](submission/Full-Orbit) | Stellar Hacks Full Orbit brief and reproducible Mainnet evidence |
 
 Some serialized policy IDs and internal strategy keys retain the earlier QuoteHive name for compatibility with archived reports. The application and public interface are DepthAtlas.
+
+## License
+
+Original software is available under the [MIT License](LICENSE). Third-party data, media and dependencies retain their own rights. See [evidence and provenance](submission/Full-Orbit/Decision.md).

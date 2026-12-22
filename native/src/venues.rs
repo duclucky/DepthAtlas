@@ -411,13 +411,38 @@ pub(crate) fn compare(
     } else {
         V::Null
     };
-    let mut rows = vec![];
     let extra = if hosted {
         context(slot).unwrap_or_default()
     } else {
         V::Null
     };
-    let prices = risk::review(frame, &extra, &data, slot, hosted, feed::now());
+    compare_at(
+        frame,
+        plan,
+        args,
+        exit,
+        hosted,
+        decision,
+        data,
+        extra,
+        feed::now(),
+    )
+}
+pub(crate) fn compare_at(
+    frame: &V,
+    plan: &V,
+    args: Args,
+    exit: i64,
+    hosted: bool,
+    decision: &allocation::Decision,
+    data: V,
+    extra: V,
+    at: i64,
+) -> V {
+    let proof = &frame["proof"];
+    let slot = proof["started_ms"].as_i64().unwrap() / STEP * STEP;
+    let mut rows = vec![];
+    let prices = risk::review(frame, &extra, &data, slot, hosted, at);
     let gates = gates::Gates::read(frame, &extra, slot, &prices);
     let mut overlap = d(0);
     let mut complete = 0;
@@ -492,7 +517,39 @@ pub(crate) fn compare(
             V::Null
         }
     };
-    json!({"activity":evidence(&extra["activity"]),"registry":evidence(&extra["proof"]["registry"]),"bell":evidence(&extra["proof"]["bell"]),"curve":soroban::curve_review(&extra,slot,&proof["sources"]["xlm-usdc"]),"risk":prices,"paths":paths,"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
+    let ready = hosted
+        && rows.iter().all(|r| {
+            matches!(
+                r["book"]["status"].as_str(),
+                Some("FULL_DEPTH" | "INSUFFICIENT_DEPTH")
+            )
+        })
+        && extra["slot"] == slot
+        && data["slot"] == slot;
+    let evidence_id = hash(&json!([
+        proof["sources"]
+            .as_object()
+            .unwrap()
+            .values()
+            .map(|v| &v["capture_id"])
+            .collect::<Vec<_>>(),
+        data,
+        extra
+    ]));
+    let alternatives = if ready {
+        decision.compare_policies(
+            frame,
+            &data,
+            &extra,
+            slot,
+            &gates,
+            &rows,
+            &paths["allocation"],
+        )
+    } else {
+        V::Null
+    };
+    json!({"input_id":evidence_id,"ready":ready,"alternatives":alternatives,"activity":evidence(&extra["activity"]),"registry":evidence(&extra["proof"]["registry"]),"bell":evidence(&extra["proof"]["bell"]),"curve":soroban::curve_review(&extra,slot,&proof["sources"]["xlm-usdc"]),"risk":prices,"paths":paths,"slot":slot,"basis":"NOMINAL_NATIVE_WITHDRAWAL_STATIC_BOOK","book_complete":complete,"rows":rows,
     "review_capital_usdc":overlap.fixed(),"historical_replay":false,"execution_authorized":false})
 }
 

@@ -51,6 +51,10 @@ const read=async path=>(await fetch(base+path)).text();
  assert.equal(proposal.status,fund.screening.state);
  const proposalPDF=run('routeBrief(scan)');
  assert(proposalPDF.startsWith('%PDF-1.4')&&proposalPDF.includes('Treasury route proposal')&&proposalPDF.includes(run('scan.report_id')));
+ assert(proposalPDF.includes(proposal.decision));
+ assert(['FUND','WITHHOLD','DEFER'].includes(proposal.decision));
+ if(v.ready)assert.equal(v.alternatives.length,5);
+ if(!v.ready)assert.notEqual(proposal.decision,'FUND');
  if(proposal.status==='HOLD')assert.equal(+fund.spent_usdc,0);
  if(process.argv.includes('--public')&&run('!archived')){
   for(const horizon of [1,6,24]){

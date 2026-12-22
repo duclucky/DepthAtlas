@@ -92,7 +92,14 @@ fn get(uri: &Uri) -> Response {
     if uri.query().is_some() {
         return failure(400, "QUERY");
     }
-    assets!("/"=>"index.html","/workspace"=>"index.html","/atlas"=>"atlas.html","/performance"=>"atlas.html","/atlas.js"=>"atlas.js","/brief.js"=>"brief.js","/atlas.css"=>"atlas.css","/demo"=>"demo.html","/mainnet.css"=>"mainnet.css","/mainnet.js"=>"mainnet.js",
+    if uri.path() == "/api/decision" {
+        return (
+            [("content-type", "application/json")],
+            include_str!("../decision-result.json"),
+        )
+            .into_response();
+    }
+    assets!("/decision"=>"decision.html","/decision.js"=>"decision.js","/decision.css"=>"decision.css","/"=>"index.html","/workspace"=>"index.html","/atlas"=>"atlas.html","/performance"=>"atlas.html","/atlas.js"=>"atlas.js","/brief.js"=>"brief.js","/atlas.css"=>"atlas.css","/demo"=>"demo.html","/mainnet.css"=>"mainnet.css","/mainnet.js"=>"mainnet.js",
  "/decisions.js"=>"decisions.js","/planner.js"=>"planner.js","/health.js"=>"health.js","/strategy.js"=>"strategy.js",
  "/radar.js"=>"radar.js","/intelligence.js"=>"intelligence.js","/tour.js"=>"tour.js","/tour.css"=>"tour.css");
     match uri.path() {
@@ -107,7 +114,7 @@ fn get(uri: &Uri) -> Response {
         "/readyz" => failure(503, "ARCHIVE_ONLY"),
         "/api/status" => json(
             &json!({"network":"MAINNET","mode":"READ_ONLY","source":"https://horizon.stellar.org/",
- "product":"DepthAtlas","engine":"Rust","historical_recovery":hosted()&&recovery::available(),"curve_reference":true,"issuer_launch":true,"route_analysis":true,"oracle_review":true,"judge_tour":true,"wallet_required":false,"signing_available":false,"submission_available":false,
+ "product":"DepthAtlas","build":BUILD,"decision_case":true,"engine":"Rust","historical_recovery":hosted()&&recovery::available(),"curve_reference":true,"issuer_launch":true,"route_analysis":true,"oracle_review":true,"judge_tour":true,"wallet_required":false,"signing_available":false,"submission_available":false,
  "execution_authorized":false,"testnet_flow_available":false,"public_reads_available":false,
  "recording_available":hosted(),"hosted_history":hosted(),"freshness_policy_id":POLICY,"snapshots_available":true,
  "pair_cache":true,"pair_catalog":true,"decision_dashboard":true,"strategy_lab":true,"intelligence":true,
@@ -265,6 +272,13 @@ async fn handle(
 // Blocking collectors must not share Tokio's scheduler or its thread parker.
 fn main() {
     match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [k] if k == "--verify-decision" => match allocation::receipt::verify() {
+            Ok(v) => println!("{v}"),
+            Err(e) => {
+                eprintln!("case rejected {e}");
+                std::process::exit(1)
+            }
+        },
         [k, db, a, b] if k == "--verify-recovery" => {
             if let Err(e) = recovery::verify(
                 std::path::Path::new(db),

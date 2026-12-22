@@ -24,6 +24,10 @@ use serde_json::{Value as V, json};
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
 pub type Res<T> = Result<T, &'static str>;
+pub const BUILD: &str = match option_env!("DEPTHATLAS_REVISION") {
+    Some(x) => x,
+    None => "local",
+};
 pub const POLICY: &str = "quotehive-stellar-freshness-v2";
 pub static DATA: LazyLock<V> =
     LazyLock::new(|| serde_json::from_str(include_str!("../inputs.json")).unwrap());

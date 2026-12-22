@@ -157,6 +157,31 @@ fn best(sources: &[Source], input: D, buy: bool) -> Option<(D, String)> {
     }
     (best.0 > d(0)).then_some(best)
 }
+// Exclude dead ends before walking an entire order book. Preserve the original
+// edge order and split tie-breaking for every path capable of reaching the target.
+fn reachable(edges: &[Edge], path: &[String], next: &str, target: &str) -> bool {
+    if next == target {
+        return true;
+    }
+    if path.len() >= 3 {
+        return false;
+    }
+    edges.iter().any(|e| {
+        let dest = if e.base == next {
+            &e.quote
+        } else if e.quote == next {
+            &e.base
+        } else {
+            return false;
+        };
+        dest == target
+            || (path.len() == 1
+                && !path.contains(dest)
+                && edges.iter().any(|x| {
+                    (x.base == *dest && x.quote == target) || (x.quote == *dest && x.base == target)
+                }))
+    })
+}
 fn search(edges: &[Edge], path: &mut Vec<String>, target: &str, input: D) -> Option<(D, Vec<V>)> {
     let mut result = None;
     if path.len() > 3 {
@@ -171,7 +196,7 @@ fn search(edges: &[Edge], path: &mut Vec<String>, target: &str, input: D) -> Opt
         } else {
             continue;
         };
-        if path.contains(to) {
+        if path.contains(to) || !reachable(edges, path, to, target) {
             continue;
         }
         let Some((out, via)) = best(&e.sources, input, buy) else {
@@ -508,6 +533,20 @@ fn graph_for<'a>(
         })
         .collect::<Vec<_>>()
 }
+pub(crate) fn alternative(
+    frame: &V,
+    book: &V,
+    extra: &V,
+    slot: i64,
+    rows: &[V],
+    args: Args,
+    exit: i64,
+    z: &allocation::Decision,
+    gates: &gates::Gates,
+) -> V {
+    let mut graph = graph_for(frame, book, extra, slot, exit, gates);
+    allocate(frame, &mut graph, rows, args, exit, z, gates)
+}
 pub(crate) fn analyze(
     frame: &V,
     book: &V,
@@ -723,13 +762,33 @@ pub(crate) fn reprice(
     units: [usize; 9],
 ) -> V {
     let gates = gates::Gates::read(later, extra, slot, &V::Null);
-    let mut g = graph_for(later, book, extra, slot, exit, &gates);
+    quote_units(
+        entry, later, book, extra, slot, exit, scope, units, &gates, true,
+    )
+}
+pub(crate) fn quote_units(
+    entry: &fire::Grid,
+    later: &V,
+    book: &V,
+    extra: &V,
+    slot: i64,
+    exit: i64,
+    scope: &[usize],
+    units: [usize; 9],
+    gates: &gates::Gates,
+    carry: bool,
+) -> V {
+    let mut g = graph_for(later, book, extra, slot, exit, gates);
     let m = fire::markets(later);
     let mut spend = d(0);
     for i in fire::ALL {
         let deposit = entry.table[i][units[i]];
         spend = spend + entry.markets[i].spend(deposit);
-        let carried = m[i].carry(entry.markets[i], deposit);
+        let carried = if carry {
+            m[i].carry(entry.markets[i], deposit)
+        } else {
+            deposit
+        };
         g[i].sources[0] = Source::Native(m[i].pool.change(carried, d(100 - exit) / d(100), d(1)));
     }
     let args = entry.args;
@@ -741,4 +800,82 @@ pub(crate) fn reprice(
   json!({"pair_id":KEYS[i],"units":units[i],"buy":buy,"sell":sell,"passes":buy["passes"]==true && sell["passes"]==true})
  }).collect::<Vec<_>>();
     json!({"covered":rows.iter().filter(|v|v["passes"]==true).count(),"spent_usdc":spend.fixed(),"rows":rows})
+}
+
+// Requote the exact venue identities and split percentages saved by best().
+// A missing venue never falls through to the next-best alternative.
+fn fixed_leg(e: &Edge, via: &str, buy: bool, input: D) -> Option<D> {
+    let source = |name: &str| e.sources.iter().find(|s| s.description() == name).copied();
+    if let Some(s) = source(via) {
+        return s.out(input, buy);
+    }
+    let (a, b) = via.split_once(" + ")?;
+    let (left, p) = a.strip_suffix('%')?.rsplit_once(' ')?;
+    let (right, q) = b.strip_suffix('%')?.rsplit_once(' ')?;
+    let (p, q) = (p.parse::<i64>().ok()?, q.parse::<i64>().ok()?);
+    if left == right || !(10..=90).contains(&p) || p % 10 != 0 || q != 100 - p {
+        return None;
+    }
+    let x = (input * d(p / 10) / d(10)).down();
+    Some(source(left)?.out(x, buy)? + source(right)?.out(input - x, buy)?)
+}
+fn fixed_quote(graph: &[Edge], legs: &V, mut from: String, to: &str, mut amount: D) -> Option<D> {
+    for l in legs.as_array()? {
+        if l["from"] != from {
+            return None;
+        }
+        let next = l["to"].as_str()?;
+        let edge = graph
+            .iter()
+            .find(|e| (e.base == from && e.quote == next) || (e.quote == from && e.base == next))?;
+        amount = fixed_leg(edge, l["venue"].as_str()?, edge.quote == from, amount)?;
+        from = next.to_string();
+    }
+    (from == to).then_some(amount)
+}
+pub(crate) fn original_paths(
+    entry: &fire::Grid,
+    later: &V,
+    book: &V,
+    ctx: &V,
+    slot: i64,
+    exit: i64,
+    units: [usize; 9],
+    rows: &[V],
+) -> V {
+    let gates = gates::Gates::read(later, ctx, slot, &V::Null);
+    let mut graph = graph_for(later, book, ctx, slot, exit, &gates);
+    let m = fire::markets(later);
+    for i in fire::ALL {
+        let deposit = m[i].carry(entry.markets[i], entry.table[i][units[i]]);
+        graph[i].sources[0] =
+            Source::Native(m[i].pool.change(deposit, d(100 - exit) / d(100), d(1)));
+    }
+    let checks=rows.iter().filter(|r|r["passes"]==true).map(|r|{
+  let i=KEYS.iter().position(|k|r["pair_id"]==*k).unwrap();
+  let edge=&graph[i];let q=(entry.args.trade/m[i].quote).down();let a=(q/m[i].price).down();
+  let buy=fixed_quote(&graph,&r["buy"]["legs"],edge.quote.clone(),&edge.base,q).map(|v|bps(v,q/m[i].price));
+  let sell=fixed_quote(&graph,&r["sell"]["legs"],edge.base.clone(),&edge.quote,a).map(|v|bps(v,a*m[i].price));
+  let passes=buy.zip(sell).is_some_and(|(b,s)|b.max(s)<=entry.args.target);
+  json!({"pair_id":KEYS[i],"passes":passes,"buy_bps":buy.map(D::bps),"sell_bps":sell.map(D::bps)})
+ }).collect::<Vec<_>>();
+    json!({"passed":checks.iter().filter(|x|x["passes"]==true).count(),"rows":checks})
+}
+#[test]
+fn fixed_leg_requires_the_original_source() {
+    let pool = Pool {
+        x: d(1000),
+        y: d(1000),
+        fee: d(30),
+        aqua: false,
+    };
+    let e = Edge {
+        base: "A".into(),
+        quote: "B".into(),
+        sources: vec![Source::Native(pool), Source::Soro(d(1000), d(1000))],
+    };
+    let (v, via) = best(&e.sources, d(100), true).unwrap();
+    assert_eq!(fixed_leg(&e, &via, true, d(100)), Some(v));
+    assert!(fixed_leg(&e, "Missing 50% + Native 50%", true, d(100)).is_none());
+    assert!(fixed_leg(&e, "Soroswap 50% + Native 60%", true, d(100)).is_none());
 }

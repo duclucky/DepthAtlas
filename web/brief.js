@@ -112,10 +112,10 @@ function routeBrief(s){
  function bar(x,y,w,h,c){body+=c+' rg '+x+' '+y+' '+w+' '+h+' re f\n'}
  bar(0,722,595,120,ink);
  line(34,806,'DepthAtlas    /    STELLAR MAINNET    /    '+s.coverage.mode+'    /    '+time(s.frame.observed_ms),10,'0.72 0.85 1',true);
- line(34,766,'Treasury route proposal',25,'1 1 1',true);
+ line(34,766,'Treasury route proposal  /  '+d.decision,20,'1 1 1',true);
  line(34,740,d.status+'     /     '+titles[p.objective]+'     /     Recheck by '+time(d.recheck_at_ms),11,'1 1 1');
  line(34,695,'Budget '+money(a.budget_usdc)+' USDC    /    Trade '+money(a.trade_usdc)+'    /    Limit '+a.target_bps+' bps    /    Native exit '+a.exit_pct+'%',10);
- line(34,677,'Scope   '+a.asset_id,9,gray);
+ line(34,677,'Evidence '+d.input_id.slice(0,16)+'    /    '+d.reason.replaceAll('_',' ')+'    /    '+(d.mandate||'No launch override'),9,gray);
  bar(34,599,527,61,'0.92 0.95 1');
  [['BEFORE',p.before+' / '+d.pairs.length],['AFTER',p.after+' / '+d.pairs.length],['PLANNED USDC',money(p.spent_usdc)],['RESERVE USDC',money(p.unused_usdc)]].forEach(([k,v],i)=>{
   line(44+i*130,639,k,9,gray,true);line(44+i*130,614,v,14,blue,true);
@@ -130,7 +130,7 @@ function routeBrief(s){
  const pp=d.volume_gain_pp==null?'Unavailable':Number(d.volume_gain_pp).toFixed(4)+' percentage points';
  const lines=[
   'Increase in observed volume coverage vs no funding    '+pp,
-  d.volume_gain_pp==null?'Missing pair activity. Recheck before funding.':Number(d.volume_gain_pp)<1?'Small volume gain. Compare the Market impact objective before funding.':'Review demand against the proposed capital and test the next recorded slot.',
+  d.incremental_activity_usdc==null?'Activity is incomplete.':money(d.incremental_activity_usdc)+' of '+money(d.observed_activity_usdc)+' USDC in reported six-hour activity added.',
   'Pair volume over six hours can include other trading venues. No executed volume is assumed.',
   d.external_dependencies.length+' passing pairs need other sources or paths. '+d.stress_fallback+' pass direct native stress.',
   'Stress removes external depth and applies recent depth loss and +/-20% price movement.',

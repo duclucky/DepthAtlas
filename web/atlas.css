@@ -56,3 +56,9 @@
 #capital-network{scroll-margin-top:20px}
 #capital-network h3{margin-top:24px}
 @media(max-width:620px){.review-grid{grid-template-columns:1fr;gap:9px}.review-grid div{display:flex;align-items:center;justify-content:space-between;gap:8px}.review-grid strong{font-size:16px}}
+
+.verdict{margin:18px 0;padding:18px 20px;border-left:4px solid #bd780a;background:#fffbef;color:#70420c;border-radius:4px 12px 12px 4px}
+.verdict.fund{background:#edfbf4;border-color:#168660;color:#105943}
+.verdict.defer{background:#eef4ff;border-color:#316ad2;color:#1e4697}
+.verdict p{margin:6px 0 0;color:inherit;font-size:14px;line-height:1.55}
+.verdict strong{letter-spacing:.035em}

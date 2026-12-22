@@ -110,3 +110,12 @@ dist/
 !/submission/Full-Orbit/evidence/policy-comparison.json
 !/submission/Full-Orbit/DepthAtlas-2026-12-21.mp4
 !/submission/Full-Orbit/DepthAtlas-2026-12-21.en.srt
+
+!/native/decision.json.gz
+!/LICENSE
+!/native/decision-result.json
+!/web/decision.html
+!/web/decision.js
+!/web/decision.css
+!/native/decision_test.cjs
+!/submission/Full-Orbit/Decision.md
