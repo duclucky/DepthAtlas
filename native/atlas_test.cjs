@@ -44,7 +44,7 @@ const dest='native/target';
    assert.equal(await page.$eval('#route-summary',e=>e.hidden),archive);
    if(!archive)assert(await page.evaluate(()=>routeBrief(scan).includes(scan.report_id)));
    if(!archive && width===1440){
-    await page.$eval('#weekly',e=>e.click());
+    await page.$eval('#weekly',e=>{e.click();lastAttempt=0;checkClock()});
     await page.waitForFunction(()=>document.querySelector('#capital-network').textContent.includes('/ 7 matched windows'),{timeout:50000});
     assert(await page.$eval('#capital-network',e=>e.textContent.includes('03:00 UTC')&&e.textContent.includes('new days recorded')));
    }

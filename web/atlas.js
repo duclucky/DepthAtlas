@@ -28,6 +28,7 @@ async function request(url,data,signal){
  if(obj.execution_authorized!==false||obj.network!=='MAINNET')throw Error('Unexpected dataset.');
  return obj;
 }
+let previousScan,lastAttempt=0,polling=false;
 let scan,plan,config,focus,report,busy=false,dirty=false,hosted=true,archived=false;
 const market=k=>scan.rows.find(r=>r.pair_id===k);
 const allocation=k=>plan.rows.find(r=>r.pair_id===k);
@@ -545,7 +546,7 @@ function routeHistory(section){
     }
     const save=add(box,'button','Download route replay ↓');save.type='button';
     save.onclick=()=>{if(current())download(JSON.stringify(result,null,2),'application/json',daily?'depthatlas-daily.json':'depthatlas-routes-'+h+'h.json')};
-   }catch(e){if(current()){box.replaceChildren();add(box,'p',controller.signal.aborted?'Replay timed out. Try the fixed case or retry.':e.message)}}finally{clearTimeout(deadline)}
+   }catch(e){if(current()){box.replaceChildren();add(box,'p',controller.signal.aborted?'Replay timed out. Try the fixed case or retry.':e.message)}}finally{clearTimeout(deadline);if(replayRequest===controller)replayRequest=null}
   };
  }
 }
@@ -709,7 +710,7 @@ function render(){
  map();insights();rows();venueReview();treasury();intelligence();proposalPanel();resetLaunch();
 }
 function clearResults(){
- replayRequest?.abort();
+ replayRequest?.abort();replayRequest=null;
  scan=plan=report=focus=null;resetLaunch();
  for(const id of ['map','stats','metrics','rows','evidence'])$(id).replaceChildren();
  $('result').hidden=$('export').hidden=true;$('asof').textContent='';
@@ -747,7 +748,7 @@ async function run(auto=false,first=false){
   if(focus)here.hash='issuer='+encodeURIComponent(focus.id);
   else if(here.hash.startsWith('#issuer='))here.hash='';
   history.replaceState(null,'',here);
-  render();remember(scan);
+  render();remember(scan);lastAttempt=Date.now();
   if(['#treasury','#paths','#launch','#curve','#network-evidence','#capital-network'].includes(location.hash)&&!auto)$(location.hash.slice(1)).scrollIntoView();
   $('state').textContent=(archived?'Archived example':'Stellar Mainnet · recorded')+' · '+time(scan.frame.observed_ms);
   $('state').className=archived?'':'ok';$('message').textContent='';
@@ -822,7 +823,6 @@ if(linked&&/^(native|[a-zA-Z0-9]{1,12}:G[A-Z2-7]{55})$/.test(linked))$('issuer')
 settings();
 if(location.hash==='#decisions')location.replace('/workspace#decisions');
 else run(review,true);
-let previousScan,lastAttempt=0;
 function expired(s,now=Date.now()){
  return s.proposal.lifecycle?.state==='EXPIRED'||now>=s.proposal.recheck_at_ms;
 }
@@ -857,12 +857,30 @@ async function exportScan(kind){
  if(kind==='json')download(JSON.stringify(scan,null,2),'application/json','depthatlas-allocation.json');
  else download(kind==='route'?routeBrief(scan):allocationBrief(scan,plan,kind==='treasury'),'application/pdf','depthatlas-'+kind+'.pdf');
 }
+// A pending book can arrive late. Poll without tearing down independent historical views.
+async function checkPending(source){
+ if(polling||replayRequest||$('l-run').disabled)return;
+ polling=true;lastAttempt=Date.now();
+ try{
+  const next=await request('/api/scanner',config);
+  if(source!==scan||busy||dirty||archived||replayRequest||$('l-run').disabled)return;
+  if(next.frame.observed_ms!==source.frame.observed_ms||next.proposal.input_id!==source.proposal.input_id||next.venue_review.ready!==source.venue_review.ready||expired(next)){
+   await run(review);
+  }
+ }catch{
+  if(source===scan)$('message').textContent='Confirmation unavailable. Historical results remain available.';
+ }finally{polling=false}
+}
 function checkClock(foreground=false){
  if(archived||dirty||document.visibilityState!=='visible')return;
  const due=scan&&expired(scan);
  if(due){proposalPanel();$('state').textContent='Review expired · waiting for next recording';$('state').className='';}
  if(busy)return;
- if(foreground||((due||!scan||!scan.venue_review.ready)&&Date.now()-lastAttempt>=30000)){
+ if(!foreground&&scan&&!due&&!scan.venue_review.ready){
+   if(Date.now()-lastAttempt>=30000)return checkPending(scan);
+   return;
+ }
+ if(foreground||((due||!scan)&&Date.now()-lastAttempt>=30000)){
    lastAttempt=Date.now();return run(review);
  }
 }
