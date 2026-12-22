@@ -14,6 +14,24 @@ const dest='native/target';
    r.respond({status:503,contentType:'application/json',body:'{}'}):r.url().startsWith(origin+'/')||r.url().startsWith('blob:')?r.continue():r.abort());
  const client=await page.target().createCDPSession();
  await client.send('Page.setDownloadBehavior',{behavior:'allow',downloadPath:require('node:path').resolve(dest)});
+ // Current exports are asynchronous. Verify the refreshed report or an explicit block.
+ async function checkExport(id){
+  const r=await page.evaluate(async id=>{
+   const downloadOriginal=download;
+   let file;
+   download=(body,type,name)=>{file={name,type,hash:body.includes(scan.report_id),dated:body.includes('HISTORICAL')}};
+   const source=scan;
+   try{await document.getElementById(id).onclick()}finally{download=downloadOriginal}
+   return {file,archive:archived,ready:!!scan&&!busy,checked:scan&&current(scan)&&sameReview(source,scan),message:document.querySelector('#message').textContent};
+  },id);
+  assert(r.ready,JSON.stringify(r));
+  if(r.archive||r.checked){
+   assert(r.file?.hash&&r.file.type==='application/pdf',JSON.stringify(r));
+   assert.equal(r.file.dated,r.archive);
+  }else{
+   assert(!r.file);assert.match(r.message,/Export paused/);
+  }
+ }
  for(const width of [1440,390,320]){
    await page.setViewport({width,height:width>1000?960:844});
    await page.goto(origin+(origin.startsWith('https')?'/':'/atlas'),{waitUntil:'domcontentloaded'});
@@ -25,6 +43,11 @@ const dest='native/target';
    assert.equal(await page.$$eval('#capital-network .periods button',a=>a.length),archive?0:3);
    assert.equal(await page.$eval('#route-summary',e=>e.hidden),archive);
    if(!archive)assert(await page.evaluate(()=>routeBrief(scan).includes(scan.report_id)));
+   if(!archive && width===1440){
+    await page.$eval('#weekly',e=>e.click());
+    await page.waitForFunction(()=>document.querySelector('#capital-network').textContent.includes('/ 7 matched windows'),{timeout:50000});
+    assert(await page.$eval('#capital-network',e=>e.textContent.includes('03:00 UTC')&&e.textContent.includes('new days recorded')));
+   }
    await page.$eval('#l-run',e=>e.click());
    await page.waitForSelector('#l-output details');
    assert.equal(await page.$$eval('#l-output details',a=>a.length),3);
@@ -36,7 +59,7 @@ const dest='native/target';
     const memo=await page.evaluate(()=>allocationBrief(scan,plan,true));
     assert(memo.includes('Treasury funding review')&&memo.includes('REVIEW QUEUE')&&memo.includes('COUNTERFACTUAL'));
     fs.writeFileSync(dest+'/atlas-treasury.pdf',memo,'ascii');
-    await page.$eval('#proposal',e=>e.click());
+    await checkExport('proposal');
     console.log('Order books with two-sided depth',await page.evaluate(()=>scan.venue_review.book_complete));
    }
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -69,9 +92,10 @@ const dest='native/target';
    await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===9);
    await page.select('#objective','demand');
    await page.select('#priority','usdc-usdx');
+   await page.select('#mandate','issuer_launch');
    await page.$eval('#run',e=>e.click());
    await page.waitForSelector('#result:not([hidden])');
-   assert(await page.evaluate(()=>scan.params.priority_pair==='usdc-usdx'&&plan.rows.length===9&&document.documentElement.scrollWidth<=innerWidth+1));
+   assert(await page.evaluate(()=>scan.params.priority_pair==='usdc-usdx'&&scan.proposal.mandate_reason==='issuer_launch'&&plan.rows.length===9&&document.documentElement.scrollWidth<=innerWidth+1));
    await page.select('#objective',width===1440?'robust':'coverage');
    await page.select('#exit','75');
    assert(await page.$eval('#result',r=>r.hidden));
@@ -82,7 +106,7 @@ const dest='native/target';
     const pdf=await page.evaluate(()=>allocationBrief(scan,plan));
     assert(pdf.startsWith('%PDF-1.4')&&pdf.includes('75%'));
     fs.writeFileSync(dest+'/atlas-brief.pdf',pdf,'ascii');
-    await page.$eval('#pdf',e=>e.click());
+    await checkExport('pdf');
    }
  }
  await page.goto(origin+'/performance',{waitUntil:'domcontentloaded'});
