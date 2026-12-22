@@ -14,7 +14,7 @@ async function simulate(d,hash=''){
  const nodes={},html=fs.readFileSync('web/demo.html','utf8');
  for(const [,id]of html.matchAll(/id="([^"]+)"/g)){assert(!nodes[id]);nodes[id]=new Element()}
  const doc=Object.assign(new Element(),{getElementById:k=>nodes[k],createElement:()=>new Element(),createElementNS:()=>new Element()});
- const context=vm.createContext({window:new Element(),location:{hash},document:doc,performance:{now:()=>at},
+ const context=vm.createContext({window:new Element(),location:{hash,replace:path=>{nodes.redirect=path}},document:doc,performance:{now:()=>at},
    requestAnimationFrame:f=>{cb=f;return 1},cancelAnimationFrame:()=>{cb=null},fetch:async path=>{assert.equal(path,'/api/tour');return{ok:true,json:async()=>d}},
    Blob,URL:{createObjectURL:b=>{blobs.push(b);return 'blob:local'}},setTimeout:()=>{}});
  vm.runInContext(fs.readFileSync('web/tour.js','utf8'),context);
@@ -45,7 +45,8 @@ async function simulate(d,hash=''){
  n['tour-seek'].events.input({target:{value:'64'}});assert.equal(n['tour-insight'].children[0].textContent,'65.74%');
  n['tour-prev'].click();n['tour-next'].click();n['tour-download'].click();
  assert.deepEqual(JSON.parse(await blobs[0].text()),data);
- const auto=await simulate(data,'#play');auto.advance(90000);assert.match(auto.nodes['tour-play'].textContent,/Replay/);
+ assert.equal((await simulate(data,'#play')).nodes.redirect,'/decision');
+ const auto=await simulate(data,'#archive');auto.advance(90000);assert.match(auto.nodes['tour-play'].textContent,/Replay/);
  for(const change of [x=>x.routes.plan.after=9,x=>x.execution_authorized=true,x=>x.network='TESTNET',x=>x.cases[3].covered=9,x=>x.history[3].summary[0].pass_pct='100']){
  const bad=structuredClone(data);change(bad);assert.equal((await simulate(bad)).nodes['tour-app'].hidden,true)}
  console.log('PASS · timeline, 6 shocks, allocation toggle, replay, visibility, export, invalid evidence, HTTP assets');

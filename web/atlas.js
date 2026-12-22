@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const review=location.pathname==='/performance';
-const money=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
+const money=x=>Number(x)>0&&Number(x)<.01?'<0.01':Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const percent=x=>{
  const n=Number(x)/100;
  const threshold=Number(config?.target_bps)/100;
@@ -44,7 +44,7 @@ const objectives={
  capital:'Maximize passing markets with the fewest slices.',
  coverage:'Maximize passing markets, then strengthen the tightest funded margins.',
  robust:'Stress prices by ±20% and apply the worst recent depth drop. Add a spare slice where possible.',
- demand:'Prioritize observed trading activity. An affordable priority overrides the turnover floor and missing volume.'
+ demand:'Prioritize observed trading activity. Priority can change the simulation. A funding review requires a stated reason and sufficient evidence.'
 };
 let graph,markets;
 function settings(){
@@ -60,6 +60,9 @@ function settings(){
   if(scope==='all'||scope===a||scope===b)$('priority').add(new Option(label(markets.find(m=>m.pair_id===k)),k));
  }
  if([...$('priority').options].some(o=>o.value===old))$('priority').value=old;
+ const allow=demand&&!!$('priority').value;
+ $('mandate').parentElement.hidden=!allow;$('mandate').disabled=!allow||busy;
+ if(!allow)$('mandate').value='';
 }
 function changeScope(id){
  if(busy)return;
@@ -414,6 +417,10 @@ const actionsByMarket={
 };
 const guardText={CIRCLE_MISMATCH:'Circle asset mismatch',FACTORY_EXCLUDED:'Soroswap excluded',REGISTRY_INCOMPLETE:'Registry incomplete',WITHDRAWALS_EXCEED_DEPOSITS:'More withdrawals than deposits in sampled contracts',EVENTS_UNAVAILABLE:'Event window unavailable',ORACLE_DIVERGENCE:'Oracle disagreement',USDC_PEG_ALERT:'USDC peg gap above 1%',PRICE_CHECK_INCOMPLETE:'USD marks incomplete'};
 const decisionReason={
+ LOW_TURNOVER:'Too little observed demand for this deposit. Compare a smaller budget or Market impact.',
+ EVIDENCE_REVIEW:'Check price agreement and interval coverage before considering funding.',
+ MANDATE_REQUIRED:'Choose a priority basis to document why ordinary turnover rules may be waived.',
+ RECHECK_DUE:'Review expired. Request a new recording before relying on this scenario.',
  RISK_HOLD:'A risk check blocked new deposits. Resolve the hold before reviewing again.',
  INCOMPLETE_CHECKS:'The current recording is a preview. Wait for matched books, prices and registry checks.',
  UNKNOWN_ACTIVITY:'Demand is unknown. Obtain a complete activity window first.',
@@ -427,8 +434,13 @@ function committee(root,d){
  const verdict=add(root,'div',null,'verdict '+d.decision.toLowerCase());
  add(verdict,'strong',d.decision+' · simulation only');
  add(verdict,'p',decisionReason[d.reason]);
- if(d.mandate)add(verdict,'p','Launch priority · '+label(market(d.mandate)));
+ if(d.mandate)add(verdict,'p','Launch priority · '+label(market(d.mandate))+' · '+(d.mandate_reason||'explore only').replaceAll('_',' '));
  if(d.incremental_activity_usdc!=null)add(verdict,'p',money(d.incremental_activity_usdc)+' of '+money(d.observed_activity_usdc)+' USDC in reported six-hour activity added. Independent quotes, no realized savings.');
+ const rate=x=>x==null?'unknown':Number(x).toLocaleString('en-US',{maximumSignificantDigits:6});
+ add(verdict,'p','Added share · '+rate(d.volume_gain_pp)+' pp in scope · '+rate(d.network_gain_pp)+' pp across nine markets · '+rate(d.increment_per_100_usdc)+' USDC activity per 100 USDC proposed.');
+ for(const r of d.pairs.filter(r=>Number(r.amount_usdc)>0)){
+  add(verdict,'p',label(market(r.pair_id))+' · '+(r.volume_usdc??'unknown')+' USDC · '+r.bars+' active / '+(r.no_record??'?')+' empty / '+(r.missing??'?')+' missing · '+(r.evidence_flags.join(', ').replaceAll('_',' ').toLowerCase()||'checks passed'),'hint');
+ }
  const variants=scan.venue_review.alternatives;
  if(variants){
  const cols=['Same recording','Spend · USDC','Pass','Added share','Stress'];
@@ -444,6 +456,11 @@ function proposalPanel(){
  root.replaceChildren();
  root.hidden=archived;
  if(archived)return;
+ if(expired(scan)){
+   add(root,'h2','Historical review · confirmation pending');
+   add(root,'p','The review deadline has passed. Refresh for the next matched recording.');
+   return;
+ }
  if(!scan.venue_review.ready){
    add(root,'h2','Preview · evidence pending');
    add(root,'p','Awaiting matched order books and venue context. Recheck after the next capture. No funding recommendation is available.');
@@ -465,7 +482,7 @@ function proposalPanel(){
  if(s.spent_usd!=null)add(root,'p','Modeled spend at the observed Circle USDC mark of $'+Number(s.usdc_mark).toFixed(5)+' is $'+money(s.spent_usd)+'.','hint');
  const controls=add(root,'div',null,'actions');
  const button=add(controls,'button','Route proposal PDF ↓','primary');
- button.type='button';button.onclick=()=>{if(scan&&!dirty&&!archived)download(routeBrief(scan),'application/pdf','depthatlas-route-proposal.pdf')};
+ button.type='button';button.onclick=()=>exportScan('route');
  add(controls,'a','Review each market ↓').href='#capital-network';
  const detail=add(root,'details');add(detail,'summary','When to reconsider this proposal');
  add(detail,'p','Recheck at the next capture ('+time(d.recheck_at_ms)+'), on a material price change, or if a required venue loses depth. A hold sets new route funding to zero. The native plan stays visible as a separate comparison.','hint');
@@ -476,11 +493,13 @@ function routeHistory(section){
  add(section,'h3','Does the plan hold up?');
  add(section,'a','Replay the verified 1h, 6h and 24h case ↗').href='/decision';
  if(archived){add(section,'p','The full rolling series requires hosted recordings.','hint');return}
- const bar=add(section,'div',null,'actions periods'),box=add(section,'div');
+ const bar=add(section,'div',null,'actions periods'),dailyBar=add(section,'div',null,'actions'),box=add(section,'div');
  add(box,'p','Compare the last 12 hourly checkpoints. Each plan is fixed at entry, then quoted again after the selected interval. Recorded endpoints only.','hint');
  let revision=0;
- for(const h of [1,6,24]){
-  const button=add(bar,'button','After '+h+'h');
+ for(const period of [1,6,24,'weekly']){
+  const daily=period==='weekly',h=daily?24:period;
+  const button=add(daily?dailyBar:bar,'button',daily?'7 daily checks · 03:00 UTC':'After '+h+'h');
+  if(daily)button.id='weekly';
   button.type='button';
   button.onclick=async()=>{
    if(!scan||dirty||busy)return;
@@ -491,12 +510,23 @@ function routeHistory(section){
    const current=()=>id===revision&&source===scan&&!dirty;
    box.replaceChildren();add(box,'p','Checking recorded order books and pools…');
    try{
-    const result=await request('/api/performance',{...config,observed_ms:at,hours:72,route_horizon:h},controller.signal);
+    const result=await request('/api/performance',{...config,observed_ms:at,hours:daily?168:72,route_horizon:h},controller.signal);
     if(!current())return;
     const x=result.route_replay;
     if(result.frame.observed_ms!==at||x.horizon!==h||x.source!=='RECORDED_ONLY'||x.execution_authorized!==false)throw Error('Observation changed. Refresh the plan.');
     box.replaceChildren();
-    add(box,'h4',h+'h later · '+x.eligible+' / 12 matched windows');
+    add(box,'h4',h+'h later · '+x.eligible+' / '+(daily?7:12)+' matched windows');
+    if(daily){
+     const d=x.daily;
+     add(box,'p',d.status.replaceAll('_',' ')+' · '+d.observed+' of 5 new days recorded since 22 Dec 2026 at 03:00 UTC · '+d.paired+' distinct equal-cost days. Earlier dates are retrospective.','hint');
+     const cols=['Start · UTC','Outcome','Thin / flat','USDC · thin','USDC · flat'];
+     tableRow(box,cols);
+     for(const day of d.manifest){
+      const date=new Date(day.start_ms).toISOString().slice(0,10);
+      tableRow(box,cols,[date,day.status.replaceAll('_',' '),day.flat?day.cushion.passed+' / '+day.flat.passed:'—',day.flat?money(day.cushion.spent_usdc):'—',day.flat?money(day.flat.spent_usdc):'—']);
+     }
+     add(box,'p','Each interval ends at 03:00 UTC the following day. Missing or unverified endpoints are excluded. Identical deposits count as ties. No policy changes automatically.','hint');
+    }
     if(!x.eligible)add(box,'p','Waiting for matching order books and pool snapshots at both endpoints. No historical score yet.');
     else{
      const cols=['Entry policy','Passed','Checks','Mean USDC','Coverage'];
@@ -514,7 +544,7 @@ function routeHistory(section){
      for(const r of last.challenge.lost)add(box,'p',label(market(r.pair_id))+' · '+(r.over_bps==null?'No two-way quote':Number(r.over_bps).toFixed(3)+' bps above limit'),'hint');
     }
     const save=add(box,'button','Download route replay ↓');save.type='button';
-    save.onclick=()=>{if(current())download(JSON.stringify(result,null,2),'application/json','depthatlas-routes-'+h+'h.json')};
+    save.onclick=()=>{if(current())download(JSON.stringify(result,null,2),'application/json',daily?'depthatlas-daily.json':'depthatlas-routes-'+h+'h.json')};
    }catch(e){if(current()){box.replaceChildren();add(box,'p',controller.signal.aborted?'Replay timed out. Try the fixed case or retry.':e.message)}}finally{clearTimeout(deadline)}
   };
  }
@@ -703,6 +733,7 @@ async function run(auto=false,first=false){
   config={dataset:archived?'bundle':'history',budget_usdc:$('budget').value,trade_usdc:$('trade').value,
     target_bps:String(Math.round(100*Number($('limit').value))),objective:$('objective').value,include_aquarius:false};
   Object.assign(config,{allocator:'v2',exit_pct:Number($('exit').value),asset_id:$('issuer').value,priority_pair:config.objective!=='demand'?'':$('priority').value});
+  if(config.priority_pair&&$('mandate').value)config.mandate_reason=$('mandate').value;
   if(config.objective==='demand')config.min_turnover_pct=$('turnover').value;
   const data=await request('/api/scanner',config);
   if(data.rows.length!==9||data.coverage.mode!==(archived?'ARCHIVED':'RECORDED'))throw Error('Snapshot mismatch.');
@@ -716,7 +747,7 @@ async function run(auto=false,first=false){
   if(focus)here.hash='issuer='+encodeURIComponent(focus.id);
   else if(here.hash.startsWith('#issuer='))here.hash='';
   history.replaceState(null,'',here);
-  render();
+  render();remember(scan);
   if(['#treasury','#paths','#launch','#curve','#network-evidence','#capital-network'].includes(location.hash)&&!auto)$(location.hash.slice(1)).scrollIntoView();
   $('state').textContent=(archived?'Archived example':'Stellar Mainnet · recorded')+' · '+time(scan.frame.observed_ms);
   $('state').className=archived?'':'ok';$('message').textContent='';
@@ -770,13 +801,13 @@ function download(body,type,name){
 }
 $('export').onclick=()=>{if(report)download(JSON.stringify(report,null,2),'application/json','depthatlas-performance.json');};
 $('all').onclick=()=>changeScope('all');
-$('plan-json').onclick=()=>{if(scan&&!dirty)download(JSON.stringify(scan,null,2),'application/json','depthatlas-allocation.json');};
+$('plan-json').onclick=()=>exportScan('json');
 $('test').onclick=compare;
 $('refresh').onclick=()=>{archived=false;run(review);};
 $('fallback').onclick=()=>{archived=true;run(review);};
 $('recovery').onchange=()=>{if(scan)compare();};
 $('period').onchange=()=>{if(scan)compare();};
-$('controls').oninput=e=>{dirty=true;if(e.target.id==='issuer')$('priority').value='';settings();clearResults();$('message').textContent='Run the scenario to apply your changes.';};
+$('controls').oninput=e=>{dirty=true;if(e.target.id==='priority')$('mandate').value='';if(e.target.id==='issuer')$('priority').value='';settings();clearResults();$('message').textContent='Run the scenario to apply your changes.';};
 $('controls').onsubmit=e=>{e.preventDefault();run(review);};
 $('intro').hidden=review;document.body.classList.toggle('review',review);
 for(const opt of $('exit').options){opt.value=opt.text;opt.text+='%';}
@@ -791,4 +822,50 @@ if(linked&&/^(native|[a-zA-Z0-9]{1,12}:G[A-Z2-7]{55})$/.test(linked))$('issuer')
 settings();
 if(location.hash==='#decisions')location.replace('/workspace#decisions');
 else run(review,true);
-setInterval(()=>{if(!archived&&!dirty&&!busy&&document.visibilityState==='visible')run(review);},300000);
+let previousScan,lastAttempt=0;
+function expired(s,now=Date.now()){
+ return s.proposal.lifecycle?.state==='EXPIRED'||now>=s.proposal.recheck_at_ms;
+}
+function current(s){
+ return s.proposal.lifecycle?.current===true&&!expired(s)&&s.venue_review.ready;
+}
+function remember(s){
+ if(s.coverage.mode!=='RECORDED'||!s.venue_review.ready)return;
+ previousScan=s;
+ $('history-export').hidden=false;
+ $('history-label').textContent='Historical copy · '+time(s.frame.observed_ms)+' · '+s.report_id.slice(0,10);
+}
+function historical(s,kind){
+ if(!s)return;
+ const stamp='depthatlas-historical-'+s.frame.observed_ms;
+ if(kind==='json')download(JSON.stringify({historical:true,exported_ms:Date.now(),report:s},null,2),'application/json',stamp+'.json');
+ else download(kind==='route'?routeBrief(s,true):allocationBrief(s,s.plan,kind==='treasury',true),'application/pdf',stamp+'-'+kind+'.pdf');
+}
+$('dated-json').onclick=()=>historical(previousScan,'json');
+$('dated-pdf').onclick=()=>historical(previousScan,'route');
+function sameReview(a,b){
+ return a.report_id&&a.frame.observed_ms===b.frame.observed_ms&&a.proposal.input_id===b.proposal.input_id&&a.proposal.decision===b.proposal.decision&&a.proposal.reason===b.proposal.reason&&JSON.stringify(a.params)===JSON.stringify(b.params);
+}
+async function exportScan(kind){
+ if(!scan||dirty||busy)return;
+ if(archived)return historical(scan,kind);
+ const source=scan;
+ await run(false);
+ if(!scan||archived||dirty||!current(scan)||!sameReview(source,scan)){
+  $('message').textContent='Export paused. Check the refreshed evidence or use a dated historical copy.';return;
+ }
+ if(kind==='json')download(JSON.stringify(scan,null,2),'application/json','depthatlas-allocation.json');
+ else download(kind==='route'?routeBrief(scan):allocationBrief(scan,plan,kind==='treasury'),'application/pdf','depthatlas-'+kind+'.pdf');
+}
+function checkClock(foreground=false){
+ if(archived||dirty||document.visibilityState!=='visible')return;
+ const due=scan&&expired(scan);
+ if(due){proposalPanel();$('state').textContent='Review expired · waiting for next recording';$('state').className='';}
+ if(busy)return;
+ if(foreground||((due||!scan||!scan.venue_review.ready)&&Date.now()-lastAttempt>=30000)){
+   lastAttempt=Date.now();return run(review);
+ }
+}
+document.addEventListener?.('visibilitychange',()=>checkClock(true));
+window.addEventListener('pageshow',e=>{if(e.persisted)checkClock(true)});
+setInterval(()=>checkClock(),1000);

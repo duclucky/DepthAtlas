@@ -25,6 +25,7 @@
 <form id="controls">
 <div class="scope-tools"><label>Issuer workspace<select id="issuer"><option value="all">All markets</option></select></label>
 <label hidden>Priority market<select id="priority"><option value="">No override</option></select></label>
+<label hidden>Priority basis<select id="mandate"><option value="">Explore only</option><option value="issuer_launch">Issuer launch</option><option value="service_commitment">Service commitment</option></select></label>
 <label hidden>Min. 6h turnover · %<input id="turnover" type="number" min="0" max="1000" value="1" step="0.01" required></label>
 <small id="policy"></small></div><label>Budget · USDC<input id="budget" type="number" value="100000" min="1" max="1000000000" required></label>
 <label>Trade · USDC<input id="trade" type="number" value="100" min="1" max="100000000" required></label>
@@ -33,6 +34,7 @@
 <label>Objective<select id="objective"><option value="capital">Capital efficiency</option><option value="coverage">Max coverage</option><option value="robust">Resilience</option><option value="demand">Market impact</option></select></label>
 <button class="primary" id="run" type="submit">Run scenario →</button></form>
 <p id="message" role="status"></p>
+<div class="actions" id="history-export" hidden><span id="history-label"></span><button id="dated-json">Historical JSON ↓</button><button id="dated-pdf">Historical route PDF ↓</button></div>
 <div id="result" hidden><p id="identity"></p><div class="compare"><div><h3 id="takeaway"></h3><p id="reason"></p></div><div id="meters"></div></div>
 <div class="actions jump"><a href="#treasury">Compare policies ↓</a><a href="#venue-review">Check venues ↓</a><a href="#paths">Paths &amp; risk ↓</a><a href="#capital-network">Route funding ↓</a><a href="#network-evidence">Network ↓</a><a href="#curve">Curve ↓</a><a href="#launch">Model a launch ↓</a><a href="#performance">Replay ↓</a></div>
 <section id="route-summary" hidden></section><div id="insight"></div>

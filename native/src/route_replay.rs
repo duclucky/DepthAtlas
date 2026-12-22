@@ -204,6 +204,14 @@ pub(super) fn evaluate(
         json!({"original_paths":original,"challenge":challenge,"start_slot":a,"end_slot":b,"entry_id":evidence_id(f,&book,&ctx),"exit_id":evidence_id(end,&future,&extra),"entry":selected,"results":out,"retained":held,"same_best":same}),
     )
 }
+const START: i64 = 1_797_908_400_000; // 22 Dec 2026 03:00 UTC
+fn endpoints(data: &V, last: usize) -> Vec<usize> {
+    if data["daily_end"].is_i64() {
+        (last - 144..=last).step_by(24).collect()
+    } else {
+        (last - 11..=last).collect()
+    }
+}
 // Re-read both sidecars before every lookup. A late context or changed
 // recording must miss the cache even if observed_ms and policy are unchanged.
 pub(super) fn cached(data: &V, p: &Policy, h: usize, params: &V) -> V {
@@ -215,7 +223,7 @@ pub(super) fn cached(data: &V, p: &Policy, h: usize, params: &V) -> V {
     let frames = arr(&data["frames"]);
     let last = frames.len() - 1;
     let mut inputs = BTreeMap::new();
-    for end in last - 11..=last {
+    for end in endpoints(data, last) {
         for t in [end - h, end] {
             if let Some(s) = slot(&frames[t]) {
                 inputs.entry(s).or_insert_with(|| venues::historical(s));
@@ -243,12 +251,42 @@ pub(super) fn run(data: &V, p: &Policy, h: usize, read: impl Fn(i64) -> Option<(
     let last = frames.len() - 1;
     let mut windows = vec![];
     let mut gaps = vec![];
-    for end in (last - 11)..=last {
+    let mut manifest = vec![];
+    let daily = data["daily_end"].as_i64();
+    for end in endpoints(data, last) {
+        let until = daily.or_else(|| slot(&frames[last])).unwrap() - (last - end) as i64 * 3600000;
+        let start = until - h as i64 * 3600000;
+        let mut day = json!({"start_ms":start,"end_ms":until,"prospective":start>=START});
         if let Some(w) = evaluate(data, end - h, h, p, &read) {
+            let c = &w["challenge"];
+            day["status"] = if c["matched_spend"] != true {
+                "UNMATCHED_COST"
+            } else if c["distinct"] != true {
+                "IDENTICAL"
+            } else {
+                "PAIRED"
+            }
+            .into();
+            for k in ["entry_id", "exit_id"] {
+                day[k] = w[k].clone();
+            }
+            for k in ["cushion", "flat"] {
+                day[k] = json!({"spent_usdc":w["results"][k]["spent_usdc"],"passed":w["results"][k]["covered"]})
+            }
+            day["window_sha256"] = hash(&w).into();
             windows.push(w)
         } else {
-            gaps.push(slot(&frames[last]).unwrap() - (last - end) as i64 * 3600000);
+            day["status"] = if slot(&frames[end - h]).is_none() {
+                "ENTRY_MISSING"
+            } else if slot(&frames[end]).is_none() {
+                "EXIT_MISSING"
+            } else {
+                "UNVERIFIED_INPUTS"
+            }
+            .into();
+            gaps.push(until);
         }
+        manifest.push(day);
     }
     let sum = |k: &str| windows.iter().filter_map(|w| w[k].as_u64()).sum::<u64>();
     let mut methods = json!({});
@@ -286,8 +324,24 @@ pub(super) fn run(data: &V, p: &Policy, h: usize, read: impl Fn(i64) -> Option<(
             .filter_map(|w| w["results"][id]["covered"].as_u64())
             .sum::<u64>()
     };
-    json!({"original_passes":original,"horizon":h,"non_overlapping":disjoint,"matched_spend":{"windows":fair.len(),"cushion":count_pass("cushion"),"flat":count_pass("flat")},"eligible":windows.len(),"missing_end_slots":gaps,"checks":windows.len()*p.scope.len(),"methods":methods,
- "initial_passes":windows.iter().filter_map(|w|w["entry"]["after"].as_u64()).sum::<u64>(),"retained":sum("retained"),"same_best":sum("same_best"),"windows":windows,"source":"RECORDED_ONLY","execution_authorized":false})
+    let mut report = json!({"original_passes":original,"horizon":h,"non_overlapping":disjoint,"matched_spend":{"windows":fair.len(),"cushion":count_pass("cushion"),"flat":count_pass("flat")},"eligible":windows.len(),"missing_end_slots":gaps,"checks":windows.len()*p.scope.len(),"methods":methods,
+ "initial_passes":windows.iter().filter_map(|w|w["entry"]["after"].as_u64()).sum::<u64>(),"retained":sum("retained"),"same_best":sum("same_best"),"windows":windows,"source":"RECORDED_ONLY","execution_authorized":false});
+    if let Some(anchor) = daily {
+        let prospective = windows
+            .iter()
+            .filter(|w| w["start_slot"].as_i64() >= Some(START))
+            .count();
+        let paired = fair
+            .iter()
+            .filter(|w| w["start_slot"].as_i64() >= Some(START))
+            .count();
+        let identical = manifest
+            .iter()
+            .filter(|x| x["status"] == "IDENTICAL")
+            .count();
+        report["daily"] = json!({"anchor_ms":anchor,"start_ms":START,"interval_ms":86400000,"required":5,"observed":prospective,"paired":paired,"identical":identical,"manifest":manifest,"policy":"margin-2bps-v1","status":if prospective<5{"COLLECTING"}else if paired<5{"INSUFFICIENT_PAIRED_DAYS"}else{"REVIEW_SAMPLE"}});
+    }
+    report
 }
 #[test]
 fn route_identity_includes_split_and_asset() {
@@ -416,4 +470,23 @@ fn spare_slice_requires_improvement_and_cannot_break_other_markets() {
     );
     assert_eq!(cushion(&input, base, d(100), |_| input.clone()).0, base);
     assert_eq!(cushion(&input, p, d(100), |_| panic!("already full")).0, p);
+}
+
+#[test]
+fn weekly_manifest_keeps_every_gap_including_last() {
+    let params = json!({"dataset":"history","budget_usdc":"100000","trade_usdc":"100","target_bps":"100","include_aquarius":false,"objective":"capital","exit_pct":50,"asset_id":"all","priority_pair":"","allocator":"v2","hours":168,"route_horizon":24,"observed_ms":1});
+    let data = json!({"daily_end":START+7*86400000,"frames":vec![V::Null;175]});
+    let r = run(
+        &data,
+        &Policy::parse(&params, true).unwrap(),
+        24,
+        |_| panic!(),
+    );
+    let m = arr(&r["daily"]["manifest"]);
+    assert_eq!(m.len(), 7);
+    assert_eq!(m[0]["start_ms"], START);
+    assert!(m.windows(2).all(|w| w[0]["end_ms"] == w[1]["start_ms"]));
+    assert_eq!(r["daily"]["observed"], 0);
+    assert_eq!(r["eligible"], 0);
+    assert_eq!(arr(&r["missing_end_slots"]).len(), 7);
 }

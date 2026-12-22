@@ -2,7 +2,7 @@
 
 **Which Stellar pools should receive liquidity first?** DepthAtlas helps token issuers, protocol teams and treasury reviewers test how many markets a limited budget can bring below a trading cost threshold.
 
-[Review a treasury decision in 90 seconds](https://depthatlas.xyz/decision) · [Current Mainnet planner](https://depthatlas.xyz/) · [Submitted walkthrough](https://youtu.be/c-vaCk8wiBU) · [Earlier guided tour](https://depthatlas.xyz/demo#play) · [Paths and asset risk](https://depthatlas.xyz/atlas#paths) · [Issuer launch lab](https://depthatlas.xyz/atlas#launch) · [Compare strategies](https://depthatlas.xyz/performance) · [Two-page brief](submission/Full-Orbit/DepthAtlas-Judge-Brief.pdf) · [Earlier recorded walkthrough (2:05)](https://github.com/duclucky/DepthAtlas/raw/refs/heads/main/submission/Full-Orbit/DepthAtlas-2026-12-21.mp4) · [English subtitles](submission/Full-Orbit/DepthAtlas-2026-12-21.en.srt)
+[Try the decision](https://depthatlas.xyz/decision) · [Watch the 90-second recording](https://github.com/duclucky/DepthAtlas/raw/refs/heads/main/submission/Full-Orbit/DepthAtlas-2026-12-22.mp4) · [English subtitles](submission/Full-Orbit/DepthAtlas-2026-12-22.en.srt) · [Two-page brief](submission/Full-Orbit/DepthAtlas-Judge-Brief.pdf) · [Mainnet planner](https://depthatlas.xyz/atlas) · [Compare strategies](https://depthatlas.xyz/performance)
 
 ![DepthAtlas showing nine Stellar markets and their exposure to a simulated liquidity withdrawal](submission/Full-Orbit/application/Video-cover.png)
 
@@ -16,7 +16,15 @@ At 21 December 2026 23:45 UTC, the model moves from five passing pairs to eight 
 cargo run --offline --release --locked --manifest-path native/Cargo.toml -- --verify-decision
 ```
 
-The original paths, reoptimized quotes, removal of external venues and matched-spend buffer tests answer different questions. The experimental buffer ties a simple alternative on the fixed case. It remains a comparison. The submitted video and earlier PDFs predate this case.
+The original paths, reoptimized quotes, removal of external venues and matched-spend buffer tests answer different questions. The experimental buffer ties a simple alternative on the fixed case. It remains a comparison.
+
+The 22 December browser recording uses the frozen Rust case and synthesized English narration. The [previous video](https://youtu.be/c-vaCk8wiBU) and [earlier interactive study](https://depthatlas.xyz/demo#archive) show an older dated scenario. The original guided link now opens the treasury decision.
+
+### Review an issuer without losing context
+
+Select an issuer in the planner. The review shows both local and nine-market reach, activity per 100 USDC proposed, missing intervals and price checks. A priority can change the simulation. Funding review also requires a documented basis and sufficient evidence. Use the dated export for an old frame. A current export recomputes the decision and pauses if evidence changes.
+
+Under Route funding choose **7 daily checks** for disjoint 24-hour intervals. Gaps, identical plans and distinct matched-cost tests are reported separately. Five prospective days cannot finish before 27 December 2026 at 03:00 UTC. [Review the policy and replay protocol](submission/Full-Orbit/Decision.md#economic-review-and-validity).
 
 ## When is zero funding a useful answer?
 
@@ -66,7 +74,7 @@ From the repository root, one command starts the local app.
 cargo run --release --locked --manifest-path native/Cargo.toml
 ```
 
-Open [the local treasury case](http://127.0.0.1:8788/decision), [the earlier guided demo](http://127.0.0.1:8788/demo#play), [allocation map](http://127.0.0.1:8788/atlas) or [research workspace](http://127.0.0.1:8788/workspace#decisions). Stop the server with Ctrl+C. If port 8788 is busy, append `-- --port 8792` and adjust the URL.
+Open [the local treasury case](http://127.0.0.1:8788/decision), [the earlier guided demo](http://127.0.0.1:8788/demo#archive), [allocation map](http://127.0.0.1:8788/atlas) or [research workspace](http://127.0.0.1:8788/workspace#decisions). Stop the server with Ctrl+C. If port 8788 is busy, append `-- --port 8792` and adjust the URL.
 
 The first build downloads the locked crates. After that, Cargo can use `--offline` with a populated cache. The binary embeds the web UI and recorded Mainnet examples. No environment variables, API keys, database setup, Node.js, Python, wallet or account are required to run the demo.
 

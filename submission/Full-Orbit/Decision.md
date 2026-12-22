@@ -32,8 +32,24 @@ Of nine markets, eight passed each route plan at entry. The 24 h plan spent 85,5
 
 - Thin margins tries one unused slice per passing funded market with less than 2 bps of headroom, smallest margin first. Retain a change only if its entry quote improves and no existing pass disappears. The flat policy assigns the same extra slice count in fixed market order. Distinct matched comparisons require different deposits and costs within 0.00001 USDC. No future price enters selection.
 - Loss of external liquidity is evaluated again at exit. Screen status is separate from passing quotes. A gap is excluded, never scored as a failure or filled with nearby evidence. The count of non-overlapping windows helps expose dependence. No continuous guarantee between endpoints is implied.
-- Missing checks or activity defer the decision. A hard risk hold withholds deposits. A zero plan or less than one percentage point of incremental activity withholds new capital. A named priority can justify a restored launch market. FUND means a candidate for review. It grants no execution authority.
+- Missing checks or activity defer the decision. A hard risk hold withholds deposits. A zero plan or less than one percentage point of incremental activity withholds new capital. A priority without a stated basis cannot turn a below-threshold restoration into a funding recommendation. FUND means a candidate for review. It grants no execution authority.
 - The on-screen vote stays in the page. It is not a user study. The [pilot worksheet](Validation.md) remains available. Collect separate prospective evidence on at least five new non-overlapping days and compare equal spending before considering any default change.
+
+## Economic review and validity
+
+The allocator proposes technically feasible deposits. The separate economic-v1 gate compares their additional six-hour activity with scoped activity, the nine-market total and capital proposed. Percentage points use the same numerator in both scopes. A missing denominator stays unknown. The capital metric expresses USDC of newly covered activity per 100 USDC modeled. It is neither P&L nor yield.
+
+For each funded pair the review requires confirmation on both asset prices, 72 checked five-minute intervals and at least 12 active intervals. A valid empty Horizon response counts as an interval without a record. A missing fetch stays unknown. The frozen case predates interval counts, so unknown completeness stays visible. The ordinary rule requires at least one ticket of activity per funded pair, at least 1% turnover or the higher selected floor, and a one-point gain in scope. The same turnover floor applies to added activity across the ordinary plan. These are conservative product settings. No empirical optimality is claimed.
+
+Market impact allows a priority for the simulation. An issuer launch or service commitment can waive demand thresholds for that restored pair and the overall gain test. Other funded markets retain their individual demand checks. Price uncertainty, sparse activity, missing data, risk holds and expired reviews cannot be waived. A public regression covers two USDx observations on 22 December at 01:45 and 01:50 UTC. Each had 0.0022284 USDC observed against 28,888.8888886 USDC proposed. Both now defer despite 100% local reach.
+
+The scanner checks the deadline again after computation. Current status ends at the next five-minute boundary, including equality. This lifecycle is independent of freshness v2 for ingestion. The planner refreshes on return, polls pending evidence and recomputes before exporting. A changed input ID or decision requires another review. The dated JSON wraps an unchanged report and its hash. Historical reports and the frozen walkthrough cannot authorize an action.
+
+## Seven daily observations
+
+Select **7 daily checks** in Route funding. With the current scanner parameters and observed_ms, request /api/performance with hours 168 and route_horizon 24. Other route horizons use the existing 72-hour source. Daily observations use seven exact consecutive UTC intervals at 03:00 with a six-hour entry lookback. A skipped or unverifiable endpoint stays a gap. The manifest includes dated bounds, paired costs, entry and exit identifiers, comparison hashes and the method revision. Top-level hashes bind settings and source material.
+
+The prospective period starts on 22 December 2026 at 03:00 UTC. Earlier checks remain retrospective. Five complete days can first exist on 27 December at 03:00 UTC. A difference of up to 0.00001 USDC counts as matched spend. Only different allocations with matched spend count toward the five paired days for review. Identical deposits provide no superiority evidence. Adjacent windows share a boundary. They cannot establish statistical independence. Download the JSON within the rolling seven-day window. No default changes automatically.
 
 ## Stellar trace
 

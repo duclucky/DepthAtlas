@@ -78,7 +78,8 @@ pub fn verify() -> Res<V> {
         ctx,
         at,
     );
-    let proposal = treasury_report::report(&plan, &review, &policy);
+    let proposal =
+        treasury_report::report(&plan, &review, &policy, network(&z), &data["volumes"][last]);
     let snapshot = json!({"frame":frame["proof"],"assets":KEYS.map(|k| json!({"pair_id":k,"base":frame["markets"][k]["base"],"quote":frame["markets"][k]["quote"]})),
         "alternatives":review["alternatives"],"ledger":review["bell"]["ledger"],"allocation":review["paths"]["allocation"],"proposal":proposal});
     Ok(seal(

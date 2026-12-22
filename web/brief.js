@@ -29,7 +29,7 @@ function launchBrief(x){
  line(64,'REPORT    /    '+x.report_id,9);
  return makePDF(body);
 }
-function allocationBrief(s,p,proposal=false){
+function allocationBrief(s,p,proposal=false,dated=false){
  const clean=x=>String(x).replace(/[^ -~]/g,' ').replace(/[\\()]/g,'\\$&');
  const blue='0.08 0.28 0.76',ink='0.06 0.14 0.24',muted='0.26 0.33 0.44';
  let body='';
@@ -40,7 +40,7 @@ function allocationBrief(s,p,proposal=false){
  rect(0,712,595,130,ink);
  line(36,801,'DepthAtlas    /    STELLAR MAINNET',12,'0.6 0.79 1',true);
  line(36,759,proposal?'Treasury funding review':'Liquidity allocation brief',26,'1 1 1',true);
- line(36,733,s.coverage.mode+'    /    '+time(s.frame.observed_ms)+'    /    NATIVE POOLS ONLY',10,'1 1 1');
+ line(36,733,(dated||!current(s)?'HISTORICAL':s.coverage.mode)+'    /    '+time(s.frame.observed_ms)+'    /    NATIVE ONLY / Review '+time(s.proposal.recheck_at_ms),9,'1 1 1');
  const a=s.params;
  line(36,682,'SCENARIO    /    '+a.objective.toUpperCase(),10,blue,true);
  line(36,658,'Budget '+money(a.budget_usdc)+' USDC      Trade '+money(a.trade_usdc)+' USDC      Limit '+percent(a.target_bps)+'      Withdrawal '+p.exit_pct+'%',11);
@@ -98,10 +98,10 @@ function makePDF(body){
  objs.forEach((o,i)=>{xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n';pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});
  return pdf+xref+'trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF\n';
 }
-$('proposal').onclick=()=>{if(scan&&plan&&!dirty)download(allocationBrief(scan,plan,true),'application/pdf','depthatlas-treasury.pdf');};
-$('pdf').onclick=()=>{if(scan&&plan&&!dirty)download(allocationBrief(scan,plan),'application/pdf','depthatlas-allocation.pdf');};
+$('proposal').onclick=()=>exportScan('treasury');
+$('pdf').onclick=()=>exportScan('allocation');
 
-function routeBrief(s){
+function routeBrief(s,dated=false){
  const d=s.proposal,a=s.params,p=s.venue_review.paths.allocation;
  const ink='0.06 0.14 0.24',blue='0.08 0.28 0.76',gray='0.28 0.34 0.42';
  let body='';
@@ -112,7 +112,7 @@ function routeBrief(s){
  function bar(x,y,w,h,c){body+=c+' rg '+x+' '+y+' '+w+' '+h+' re f\n'}
  bar(0,722,595,120,ink);
  line(34,806,'DepthAtlas    /    STELLAR MAINNET    /    '+s.coverage.mode+'    /    '+time(s.frame.observed_ms),10,'0.72 0.85 1',true);
- line(34,766,'Treasury route proposal  /  '+d.decision,20,'1 1 1',true);
+ line(34,766,'Treasury route proposal  /  '+(dated||!current(s)?'HISTORICAL  /  ':'')+d.decision,16,'1 1 1',true);
  line(34,740,d.status+'     /     '+titles[p.objective]+'     /     Recheck by '+time(d.recheck_at_ms),11,'1 1 1');
  line(34,695,'Budget '+money(a.budget_usdc)+' USDC    /    Trade '+money(a.trade_usdc)+'    /    Limit '+a.target_bps+' bps    /    Native exit '+a.exit_pct+'%',10);
  line(34,677,'Evidence '+d.input_id.slice(0,16)+'    /    '+d.reason.replaceAll('_',' ')+'    /    '+(d.mandate||'No launch override'),9,gray);
@@ -130,8 +130,9 @@ function routeBrief(s){
  const pp=d.volume_gain_pp==null?'Unavailable':Number(d.volume_gain_pp).toFixed(4)+' percentage points';
  const lines=[
   'Increase in observed volume coverage vs no funding    '+pp,
-  d.incremental_activity_usdc==null?'Activity is incomplete.':money(d.incremental_activity_usdc)+' of '+money(d.observed_activity_usdc)+' USDC in reported six-hour activity added.',
-  'Pair volume over six hours can include other trading venues. No executed volume is assumed.',
+  d.incremental_activity_usdc==null?'Activity is incomplete.':d.incremental_activity_usdc+' of '+money(d.observed_activity_usdc)+' USDC in reported six-hour activity added.',
+  'Network gain (pp) '+(d.network_gain_pp??'unknown')+' / Activity per 100 USDC '+(d.increment_per_100_usdc??'unknown'),
+  'Review '+(d.evidence_flags.join(', ')||'no extra flags')+' / Priority basis '+(d.mandate_reason||'none'),
   d.external_dependencies.length+' passing pairs need other sources or paths. '+d.stress_fallback+' pass direct native stress.',
   'Stress removes external depth and applies recent depth loss and +/-20% price movement.',
   'Recheck on quote loss, issuer changes, a peg alert or an unavailable venue.',

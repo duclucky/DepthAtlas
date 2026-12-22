@@ -28,7 +28,7 @@ function demand(main,side,s){
  eyebrow(side,vote?'YOUR VOTE  /  '+vote:'TREASURY REVIEW');
  add(side,'h2',s.proposal.decision==='WITHHOLD'?'Keep the reserve.':'Review this decision.');
  add(side,'p','The capital plan adds only '+Number(s.proposal.volume_gain_pp).toFixed(4)+' percentage points. The demand policy finds no recovery above its 1% turnover floor.');
- add(side,'p','A launch obligation could justify a different decision. Select Market impact in the planner and name the priority pair.');
+ add(side,'p','That adds '+Number(s.proposal.increment_per_100_usdc).toFixed(4)+' USDC of activity per 100 proposed. A priority needs a stated reason, complete intervals and price checks.');
  link(side,'Test your own mandate ↗','/atlas#plan');
 }
 function duration(main,side){

@@ -1,0 +1,119 @@
+1
+00:00:00,400 --> 00:00:09,111
+Would you spend over eighty-five
+thousand USDC to restore three Stellar
+markets? DepthAtlas lets an issuer test
+that decision before moving any capital.
+
+2
+00:00:10,136 --> 00:00:15,159
+We simulate a shock on December twenty
+first, using recorded Stellar Mainnet
+data
+
+3
+00:00:15,184 --> 00:00:17,153
+Remove half the native liquidity
+
+4
+00:00:17,178 --> 00:00:21,703
+Test a hundred USDC trade against a one
+percent cost limit, both ways.
+
+5
+00:00:22,728 --> 00:00:26,296
+With a hundred thousand available, five
+markets already pass
+
+6
+00:00:26,321 --> 00:00:27,434
+We can reach eight
+
+7
+00:00:27,459 --> 00:00:29,111
+Let’s vote to fund the plan.
+
+8
+00:00:30,136 --> 00:00:31,264
+Now look at demand
+
+9
+00:00:31,289 --> 00:00:34,846
+We would cover just sixteen more USDC of
+recent activity
+
+10
+00:00:34,871 --> 00:00:37,699
+That’s less than two cents per hundred
+proposed
+
+11
+00:00:37,724 --> 00:00:38,853
+Keep the reserve
+
+12
+00:00:38,878 --> 00:00:43,527
+A single tiny market cannot justify a
+deposit just by reaching full coverage.
+
+13
+00:00:44,552 --> 00:00:48,362
+Does the plan last? At one hour, eight
+markets still pass
+
+14
+00:00:48,387 --> 00:00:50,044
+At six hours, eight again
+
+15
+00:00:50,069 --> 00:00:52,735
+Each test starts from its own recording.
+
+16
+00:00:53,760 --> 00:00:55,853
+At twenty-four hours, only six pass
+
+17
+00:00:55,878 --> 00:00:58,152
+A simpler native buffer protects seven
+
+18
+00:00:58,177 --> 00:01:01,359
+And the experimental buffer ties its
+flat alternative
+
+19
+00:01:01,384 --> 00:01:05,111
+The planner tracks separate days to test
+whether that changes.
+
+20
+00:01:06,136 --> 00:01:08,315
+Check AQUA against Circle USDC
+
+21
+00:01:08,340 --> 00:01:09,651
+Open both directions
+
+22
+00:01:09,676 --> 00:01:12,256
+The buy uses Aquarius and a native pool
+
+23
+00:01:12,281 --> 00:01:16,263
+The sell uses a different contract and
+Stellar’s order book.
+
+24
+00:01:17,288 --> 00:01:19,018
+Every result is read only
+
+25
+00:01:19,043 --> 00:01:22,740
+Download the case and rerun the Rust
+verifier offline
+
+26
+00:01:22,765 --> 00:01:25,759
+Then try your own budget at
+depthatlas.xyz.

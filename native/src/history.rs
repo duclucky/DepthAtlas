@@ -477,23 +477,34 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
     let ready = status(db, at)?;
     check(ready["ready"] == true)?;
     let slot = pos(&ready["slot"])?;
+    let daily = task == "daily";
+    let task = if daily { "allocation" } else { task };
+    let anchor = if daily {
+        (slot - 10800000).div_euclid(DAY) * DAY + 10800000
+    } else {
+        slot
+    };
     let mut meta = BTreeMap::new();
     let mut activity = json!({});
+    let mut known: [Vec<(i64, i64)>; 9] = std::array::from_fn(|_| vec![]);
     let mut volumes: [Vec<(i64, i64, D, String)>; 9] = std::array::from_fn(|_| vec![]);
     for k in KEYS {
         activity[k] = json!({"bars":[],"points":[],"ids":[]})
     }
     // Include the first decision endpoint and its six-hour volume lookback.
     let from = if matches!(task, "performance" | "allocation") {
-        slot - days * DAY - 6 * 3600000
+        anchor - days * DAY - 6 * 3600000
     } else {
         at / STEP * STEP + STEP - days * DAY
     };
     let mut q=sql(db.prepare("SELECT * FROM cycles WHERE slot BETWEEN ? AND ? AND ended<=? AND state IN ('COMPLETE','PARTIAL') ORDER BY slot"))?;
     for item in sql(q.query_map([from, slot, at], row))? {
         let r = sql(item)?;
-        let m = checked(&r, at)?;
         let t = r.0;
+        if daily && t != slot && (t > anchor || (anchor - t) % DAY > 21600000) {
+            continue;
+        }
+        let m = checked(&r, at)?;
         if m["usable"] == true {
             meta.insert(t, ());
         }
@@ -518,6 +529,7 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
                     b["observation_id"] == x["bar"]["observation_id"]
                         && b["base_volume"] == x["bar"]["base_volume"],
                 )?;
+                known[i].push((t, pos(&raw["observed_ms"])?));
                 if b["state"] == "OBSERVED" {
                     a["bars"]
                         .as_array_mut()
@@ -588,7 +600,7 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
             12
         };
         for h in (0..=hours).rev() {
-            let t = slot - h * 3600000;
+            let t = anchor - h * 3600000;
             if !meta.contains_key(&t) {
                 frames.push(V::Null);
                 amounts.push(V::Null);
@@ -606,6 +618,12 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
             let mut v = json!({"base":{},"sources":{},"decision":decision});
             for (i, k) in KEYS.into_iter().enumerate() {
                 let mut sum = d(0);
+                v["known"][k] = json!(
+                    known[i]
+                        .iter()
+                        .filter(|&&(s, o)| s > t - 21600000 && s <= t && o <= decision)
+                        .count()
+                );
                 let mut ids = vec![];
                 for (s, observed, value, id) in &volumes[i] {
                     if *s > t - 21600000 && *s <= t && *observed <= decision {
@@ -623,6 +641,14 @@ fn series(db: &Connection, task: &str, arg: &str, days: i64, at: i64) -> Res<V> 
         }
         out["anchors"] = json!({"frames":frames,"volumes":amounts,"coverage":{"mode":"RECORDED","samples":slots.len(),"last_slot":slot,"stalled":false,"missing_anchors":missing}});
     }
+    if daily {
+        out["anchors"]["daily_end"] = anchor.into();
+        out["anchors"]["current_proof"] = out["frames"][1]["proof"].clone();
+        out["anchors"]["coverage"]
+            .as_object_mut()
+            .unwrap()
+            .remove("missing_anchors");
+    }
     Ok(out)
 }
 pub fn read(path: &Path, task: &str, arg: &str, days: i64, at: i64) -> Res<V> {
@@ -636,7 +662,10 @@ pub fn read(path: &Path, task: &str, arg: &str, days: i64, at: i64) -> Res<V> {
             | "intelligence"
             | "performance"
             | "allocation"
-    ) || if matches!(task, "performance" | "allocation") {
+            | "daily"
+    ) || if task == "daily" {
+        days != 7
+    } else if matches!(task, "performance" | "allocation") {
         !matches!(days, 1 | 3 | 7)
     } else {
         !matches!(days, 1 | 7 | 30)

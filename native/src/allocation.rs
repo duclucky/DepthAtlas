@@ -31,6 +31,7 @@ struct Policy<'a> {
     mode: &'a str,
     scope: Vec<usize>,
     priority: Option<usize>,
+    mandate_reason: Option<&'a str>,
     floor: D,
 }
 impl<'a> Policy<'a> {
@@ -51,12 +52,23 @@ impl<'a> Policy<'a> {
         if let Some(h) = basic.as_object_mut().unwrap().remove("route_horizon")
             && (!replay
                 || p["dataset"] != "history"
-                || p["hours"] != 72
+                || (p["hours"] != 72 && !(p["hours"] == 168 && h == 24))
                 || p.get("include_recovery").is_some()
                 || !matches!(h.as_i64(), Some(1 | 6 | 24)))
         {
             return Err("SCOPE");
         }
+        let mandate_reason = match p.get("mandate_reason") {
+            None => None,
+            Some(x)
+                if matches!(x.as_str(), Some("issuer_launch" | "service_commitment"))
+                    && p["priority_pair"] != "" =>
+            {
+                basic.as_object_mut().unwrap().remove("mandate_reason");
+                x.as_str()
+            }
+            _ => return Err("MANDATE"),
+        };
         let floor = if mode == "demand" {
             amount(
                 &basic
@@ -111,6 +123,7 @@ impl<'a> Policy<'a> {
             mode,
             scope,
             priority,
+            mandate_reason,
             floor,
         })
     }
@@ -638,11 +651,14 @@ fn summary(w: &[V], size: usize) -> V {
 
 // Reprice each policy under the same two tests so that unlike pass criteria
 // never appear in a single comparison column.
+fn network(z: &Decision) -> Option<D> {
+    z.signal.iter().try_fold(d(0), |s, m| Some(s + m.volume?))
+}
 fn treasury(data: &V, t: usize, p: &Policy, plan: &V, venue: &V) -> V {
     let frame = &data["frames"][t];
     let strategies=["capital","coverage","robust","demand"].map(|mode|{
      let scenario=Policy{args:Args{robust:mode=="robust",..p.args},mode,scope:p.scope.clone(),
-         exit:p.exit,priority:if mode=="demand"{p.priority}else{None},
+         exit:p.exit,mandate_reason:p.mandate_reason,priority:if mode=="demand"{p.priority}else{None},
          floor:if p.mode=="demand"{p.floor}else{d(1)}};
      let z=Decision::new(data,t,&scenario);
      let u=z.plans()[0].unwrap();
@@ -730,10 +746,18 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
     let volumes = arr(&data["volumes"]);
     let last = frames.len().checked_sub(1).ok_or("FEED")?;
     let warmup = if p["dataset"] == "history" { 6 } else { 0 };
-    if volumes.len() != frames.len() || last != hours + warmup || frames[last].is_null() {
+    let daily = data["daily_end"].as_i64();
+    if volumes.len() != frames.len()
+        || last != hours + warmup
+        || (daily.is_none() && frames[last].is_null())
+    {
         return Err("FEED");
     }
-    let end = &frames[last]["proof"];
+    let end = if daily.is_some() {
+        &data["current_proof"]
+    } else {
+        &frames[last]["proof"]
+    };
     if replay && p["observed_ms"] != end["observed_ms"] {
         return Err("FEED");
     }
@@ -752,7 +776,8 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
         let slot = f["proof"]["started_ms"].as_i64().ok_or("FEED")? / 300000;
         if decision < time
             || decision > at
-            || slot + 12 * (last - t) as i64 != end["started_ms"].as_i64().ok_or("FEED")? / 300000
+            || slot + 12 * (last - t) as i64
+                != daily.unwrap_or(end["started_ms"].as_i64().ok_or("FEED")?) / 300000
         {
             return Err("FEED");
         }
@@ -806,7 +831,13 @@ fn compute(p: &V, policy: &Policy, data: &V, at: i64, hours: usize, replay: bool
             p["dataset"] == "history",
             &z,
         );
-        body["proposal"] = treasury_report::report(&body["plan"], &body["venue_review"], policy);
+        body["proposal"] = treasury_report::report(
+            &body["plan"],
+            &body["venue_review"],
+            policy,
+            network(&z),
+            &volumes[last],
+        );
         body["treasury"] = treasury(data, last, policy, &body["plan"], &body["venue_review"]);
         body["build"] = BUILD.into();
         body["rows"] = json!(ALL.map(|i| {
@@ -862,21 +893,38 @@ pub fn run(p: &V, replay: bool, hosted: bool) -> Res<V> {
         12
     };
     if p["dataset"] == "bundle" && h == 12 {
-        return compute(
+        let r = compute(
             p,
             &policy,
             &RECORDING,
             RECORDING["at"].as_i64().unwrap(),
             h,
             replay,
-        );
+        )?;
+        return Ok(if replay {
+            r
+        } else {
+            issue(r, RECORDING["at"].as_i64().unwrap(), true)
+        });
     }
     if !hosted || p["dataset"] != "history" || !matches!(h, 24 | 72 | 168) {
         return Err("SCOPE");
     }
-    let data = inputs(h)?;
+    let daily = h == 168 && p["route_horizon"] == 24;
+    let data = if daily {
+        std::sync::Arc::new(feed::read("daily", "native", 7)?)
+    } else {
+        inputs(h)?
+    };
     let f = feed::recorded(&data)?;
-    if f.last["proof"] != f.anchors["frames"][h + 6]["proof"] {
+    if f.last["proof"]
+        != (if daily {
+            &f.anchors["current_proof"]
+        } else {
+            &f.anchors["frames"][h + 6]["proof"]
+        })
+        .clone()
+    {
         return Err("FEED");
     }
     let recovered = if replay && p["include_recovery"] == true {
@@ -897,7 +945,59 @@ pub fn run(p: &V, replay: bool, hosted: bool) -> Res<V> {
     if status["ready"] != true || status["slot"] != data["slot"] {
         return Err("FEED");
     }
-    Ok(result)
+    if replay {
+        Ok(result)
+    } else {
+        Ok(issue(result, feed::now(), false))
+    }
+}
+
+fn issue(mut r: V, now: i64, archive: bool) -> V {
+    let ready = r["venue_review"]["ready"] == true;
+    let q = &mut r["proposal"];
+    let expired = q["recheck_at_ms"].as_i64().is_none_or(|ms| now >= ms);
+    let state = if archive {
+        "ARCHIVED"
+    } else if expired {
+        "EXPIRED"
+    } else if !ready {
+        "PENDING"
+    } else {
+        "CURRENT"
+    };
+    if expired && !archive && q["reason"] != "RISK_HOLD" {
+        q["decision"] = "DEFER".into();
+        q["reason"] = "RECHECK_DUE".into();
+    }
+    q["lifecycle"] = json!({"state":state,"checked_ms":now,"current":state=="CURRENT"});
+    r.as_object_mut().unwrap().remove("report_id");
+    seal(r)
+}
+
+#[test]
+fn recheck_is_exclusive_even_when_context_is_late() {
+    let mut r = json!({"venue_review":{"ready":true},"proposal":{"recheck_at_ms":300000,"decision":"FUND","reason":"LAUNCH_PRIORITY"}});
+    assert_eq!(
+        issue(r.clone(), 299999, false)["proposal"]["lifecycle"]["current"],
+        true
+    );
+    for now in [300000, 300001] {
+        let out = issue(r.clone(), now, false);
+        assert_eq!(out["proposal"]["decision"], "DEFER");
+        assert_eq!(out["proposal"]["reason"], "RECHECK_DUE");
+    }
+    assert_eq!(
+        issue(r.clone(), 1, true)["proposal"]["lifecycle"]["state"],
+        "ARCHIVED"
+    );
+    r["venue_review"]["ready"] = false.into();
+    assert_eq!(
+        issue(r.clone(), 299999, false)["proposal"]["lifecycle"]["state"],
+        "PENDING"
+    );
+    r["proposal"]["reason"] = "RISK_HOLD".into();
+    r["proposal"]["decision"] = "WITHHOLD".into();
+    assert_eq!(issue(r, 300000, false)["proposal"]["decision"], "WITHHOLD");
 }
 
 #[cfg(test)]
@@ -916,7 +1016,11 @@ mod tests {
         assert!(Policy::parse(&p, true).is_ok());
         p["route_horizon"] = 3.into();
         assert!(Policy::parse(&p, true).is_err());
+        p["hours"] = 168.into();
+        p["route_horizon"] = 6.into();
+        assert!(Policy::parse(&p, true).is_err());
         p["route_horizon"] = 24.into();
+        assert!(Policy::parse(&p, true).is_ok());
         p["include_recovery"] = true.into();
         assert!(Policy::parse(&p, true).is_err());
     }

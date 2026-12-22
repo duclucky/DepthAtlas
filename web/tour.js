@@ -1,5 +1,6 @@
 'use strict';
 (()=>{
+ if(location.hash==='#play'){location.replace('/decision');return}
  const $=id=>document.getElementById(id);
  const put=(id,s)=>$(id).textContent=s;
  const el=(tag,text='',cls='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;return x;};
@@ -220,7 +221,7 @@
      document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();refresh();}});
      window.addEventListener('pagehide',()=>{stop();refresh();});
      refresh();$('tour-loading').hidden=true;$('tour-app').hidden=false;
-     if(location.hash==='#play'&&!document.hidden)play();
+     if(location.hash==='#archive'&&!document.hidden)play();
    }catch{
      $('tour-app').hidden=true;$('tour-loading').hidden=false;
      put('tour-loading','Could not validate the local replay. Reload the page or open the workspace.');
